@@ -20,10 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Flat-file persistence for the whole system. Deliberately dependency-free
- * (no JSON/DB library) so the project builds with nothing but the JDK — data
- * is stored as pipe-delimited rows, one entity per line.
- * Owned by Dev1 — Core Data & Security Module.
+ * Flat-file persistence for the whole system.
  */
 public class FileManager {
 
@@ -57,15 +54,15 @@ public class FileManager {
         for (User u : users) {
             String roleData;
             String roleTag;
-            if (u instanceof Student s) {
+            if (u instanceof Student) {
                 roleTag = "STUDENT";
-                roleData = s.getStudentNumber();
-            } else if (u instanceof Staff st) {
+                roleData = ((Student) u).getStudentNumber();
+            } else if (u instanceof Staff) {
                 roleTag = "STAFF";
-                roleData = st.getDepartment();
-            } else if (u instanceof Admin a) {
+                roleData = ((Staff) u).getDepartment();
+            } else if (u instanceof Admin) {
                 roleTag = "ADMIN";
-                roleData = a.getAdminLevel();
+                roleData = ((Admin) u).getAdminLevel();
             } else {
                 continue;
             }
@@ -83,10 +80,17 @@ public class FileManager {
                 continue;
             }
             switch (p[0]) {
-                case "STUDENT" -> result.add(new Student(p[1], p[2], p[3], p[4], p[5]));
-                case "STAFF" -> result.add(new Staff(p[1], p[2], p[3], p[4], p[5]));
-                case "ADMIN" -> result.add(new Admin(p[1], p[2], p[3], p[4], p[5]));
-                default -> { /* unknown role tag, skip */ }
+                case "STUDENT":
+                    result.add(new Student(p[1], p[2], p[3], p[4], p[5]));
+                    break;
+                case "STAFF":
+                    result.add(new Staff(p[1], p[2], p[3], p[4], p[5]));
+                    break;
+                case "ADMIN":
+                    result.add(new Admin(p[1], p[2], p[3], p[4], p[5]));
+                    break;
+                default:
+                    break;
             }
         }
         return result;
