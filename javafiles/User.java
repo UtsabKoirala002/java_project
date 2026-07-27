@@ -1,16 +1,17 @@
 package com.campus.booking.model;
 
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.List;
 
 /**
- * Base type for every account in the system. Concrete roles (Student, Staff,
- * Admin) extend this and supply their own permission set.
+ * A user in the booking system (Admin, Staff, or Student).
  * Owned by Dev1 — Core Data & Security Module.
  */
-public abstract class User {
+public abstract class User implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     private final String userId;
     private final String username;

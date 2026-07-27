@@ -6,7 +6,7 @@ import java.awt.*;
 import java.awt.geom.RoundRectangle2D;
 
 /**
- * Modern Design System for Campus Booking System
+ * Modern Light Theme Design System for Campus Booking System
  * Professional UI with gradients, shadows, animations, and accessibility
  */
 public final class UITheme {
@@ -14,55 +14,55 @@ public final class UITheme {
     private UITheme() {}
 
     // =========================================================================
-    // MODERN COLOR PALETTE
+    // LIGHT THEME COLOR PALETTE
     // =========================================================================
     
     // Primary Colors
-    public static final Color PRIMARY = new Color(0x4F, 0x46, 0xE5);        // Indigo 600
-    public static final Color PRIMARY_DARK = new Color(0x37, 0x30, 0xA3);   // Indigo 700
-    public static final Color PRIMARY_LIGHT = new Color(0x81, 0x8C, 0xF8);  // Indigo 400
+    public static final Color PRIMARY = new Color(79, 70, 229);        // Indigo 600
+    public static final Color PRIMARY_DARK = new Color(55, 48, 163);   // Indigo 700
+    public static final Color PRIMARY_LIGHT = new Color(129, 140, 248);  // Indigo 400
     
     // Secondary Colors  
-    public static final Color SECONDARY = new Color(0x7C, 0x3A, 0xED);      // Violet 600
-    public static final Color ACCENT = new Color(0x06, 0xB6, 0xD4);         // Cyan 500
+    public static final Color SECONDARY = new Color(124, 58, 237);      // Violet 600
+    public static final Color ACCENT = new Color(6, 182, 212);         // Cyan 500
     
-    // Background Colors
-    public static final Color BG_PRIMARY = new Color(0x0F, 0x17, 0x2A);     // Dark navy
-    public static final Color BG_SECONDARY = new Color(0x1A, 0x25, 0x40);   // Lighter navy
-    public static final Color BG_CARD = new Color(0x1E, 0x2A, 0x45);        // Card background
-    public static final Color BG_ELEVATED = new Color(0x24, 0x32, 0x50);    // Elevated surface
+    // Background Colors - DARK THEME
+    public static final Color BG_PRIMARY = new Color(15, 23, 42);     // Slate 900
+    public static final Color BG_SECONDARY = new Color(30, 41, 59);   // Slate 800
+    public static final Color BG_CARD = new Color(30, 41, 59);        // Slate 800
+    public static final Color BG_ELEVATED = new Color(51, 65, 85);    // Slate 700
     
     // Legacy compatibility
     public static final Color BACKGROUND = BG_PRIMARY;
     public static final Color CARD_WHITE = BG_CARD;
     public static final Color NAVY = PRIMARY_DARK;
     public static final Color ACCENT_BLUE = PRIMARY;
-    public static final Color ACCENT_BLUE_DISABLED = new Color(0x6B, 0x72, 0x92);
+    public static final Color ACCENT_BLUE_DISABLED = new Color(147, 153, 179);
     
-    // Text Colors
-    public static final Color TEXT_PRIMARY = new Color(0xF1, 0xF5, 0xF9);   // Slate 100
-    public static final Color TEXT_SECONDARY = new Color(0x94, 0xA3, 0xB8); // Slate 400
-    public static final Color TEXT_MUTED = new Color(0x64, 0x74, 0x8B);     // Slate 500
+    // Text Colors - DARK THEME
+    public static final Color TEXT_PRIMARY = new Color(248, 250, 252);   // Slate 50
+    public static final Color TEXT_SECONDARY = new Color(148, 163, 184); // Slate 400
+    public static final Color TEXT_MUTED = new Color(100, 116, 139);     // Slate 500
     public static final Color TEXT_GREY = TEXT_SECONDARY;
     
-    // Border & Divider
-    public static final Color BORDER_LIGHT = new Color(0x33, 0x41, 0x5E);   // Subtle border
+    // Border & Divider - DARK THEME
+    public static final Color BORDER_LIGHT = new Color(51, 65, 85);      // Slate 700
     public static final Color BORDER_GREY = BORDER_LIGHT;
-    public static final Color DIVIDER = new Color(0x29, 0x36, 0x4F);        // Divider line
+    public static final Color DIVIDER = new Color(51, 65, 85);           // Slate 700
     
     // Status Colors - Modern variants
-    public static final Color SUCCESS = new Color(0x10, 0xB9, 0x81);        // Emerald 500
-    public static final Color SUCCESS_BG = new Color(0x06, 0x4E, 0x3B);     // Emerald 900
+    public static final Color SUCCESS = new Color(16, 185, 129);        // Emerald 500
+    public static final Color SUCCESS_BG = new Color(209, 250, 229);     // Emerald 100
     
-    public static final Color WARNING = new Color(0xF5, 0x9E, 0x0B);        // Amber 500
-    public static final Color WARNING_BG = new Color(0x78, 0x35, 0x0F);     // Amber 900
+    public static final Color WARNING = new Color(245, 158, 11);        // Amber 500
+    public static final Color WARNING_BG = new Color(254, 243, 199);     // Amber 100
     
-    public static final Color ERROR = new Color(0xEF, 0x44, 0x44);          // Red 500
-    public static final Color ERROR_BG = new Color(0x7F, 0x1D, 0x1D);       // Red 900
+    public static final Color ERROR = new Color(239, 68, 68);          // Red 500
+    public static final Color ERROR_BG = new Color(254, 226, 226);      // Red 100
     public static final Color STATUS_RED = ERROR;
     
-    public static final Color INFO = new Color(0x3B, 0x82, 0xF6);           // Blue 500
-    public static final Color INFO_BG = new Color(0x1E, 0x3A, 0x5F);        // Blue 900
+    public static final Color INFO = new Color(59, 130, 246);           // Blue 500
+    public static final Color INFO_BG = new Color(191, 219, 254);        // Blue 100
     
     // Availability Colors
     public static final Color AVAILABLE_BG = SUCCESS_BG;
@@ -136,8 +136,8 @@ public final class UITheme {
     // SHADOWS (Simulated with borders)
     // =========================================================================
     
-    public static final Color SHADOW_COLOR = new Color(0x00, 0x00, 0x00, 0x25);
-    public static final Color SHADOW_COLOR_LG = new Color(0x00, 0x00, 0x00, 0x35);
+    public static final Color SHADOW_COLOR = new Color(0, 0, 0, 20);
+    public static final Color SHADOW_COLOR_LG = new Color(0, 0, 0, 30);
     
     // =========================================================================
     // ANIMATION CONSTANTS

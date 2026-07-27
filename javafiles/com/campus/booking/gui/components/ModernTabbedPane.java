@@ -95,6 +95,18 @@ public class ModernTabbedPane extends JTabbedPane {
         }
 
         @Override
+        protected void paintTabBackground(Graphics g, int tabPlacement, int tabIndex, 
+                                          int x, int y, int w, int h, boolean isSelected) {
+            // Handled in paintTab
+        }
+
+        @Override
+        protected void paintTabBorder(Graphics g, int tabPlacement, int tabIndex, 
+                                      int x, int y, int w, int h, boolean isSelected) {
+            // Handled in paintTab
+        }
+
+        @Override
         protected void paintFocusIndicator(Graphics g, int tabPlacement, Rectangle[] rects, 
                                           int tabIndex, Rectangle iconRect, Rectangle textRect, 
                                           boolean isSelected) {

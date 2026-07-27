@@ -2,13 +2,16 @@ package com.campus.booking;
 
 import com.campus.booking.manager.BookingManager;
 import com.campus.booking.manager.ResourceManager;
-import com.campus.booking.manager.UserManager;
+import com.campus.booking.manager.AuthenticationManager;
 import com.campus.booking.model.Admin;
 import com.campus.booking.model.Booking;
 import com.campus.booking.model.Resource;
 import com.campus.booking.model.Staff;
 import com.campus.booking.model.Student;
 import com.campus.booking.model.User;
+import com.campus.booking.model.StudyRoom;
+import com.campus.booking.model.EventSpace;
+import com.campus.booking.model.LabEquipment;
 import com.campus.booking.persistence.FileManager;
 
 import java.util.List;
@@ -27,7 +30,7 @@ public final class AppContext {
     private final ResourceManager<User> userStore;
     private final ResourceManager<Resource> resourceStore;
     private final ResourceManager<Booking> bookingStore;
-    private final UserManager userManager;
+    private final AuthenticationManager userManager;
     private final BookingManager bookingManager;
 
     private AppContext() {
@@ -36,7 +39,7 @@ public final class AppContext {
         this.resourceStore = new ResourceManager<>(Resource::getResourceId);
         this.bookingStore = new ResourceManager<>(Booking::getBookingId);
 
-        this.userManager = new UserManager(userStore, fileManager);
+        this.userManager = new AuthenticationManager(userStore, fileManager);
         this.bookingManager = new BookingManager(bookingStore, resourceStore, fileManager);
 
         loadOrSeedData();
@@ -49,7 +52,7 @@ public final class AppContext {
         return instance;
     }
 
-    public UserManager getUserManager() {
+    public AuthenticationManager getAuthenticationManager() {
         return userManager;
     }
 
@@ -99,10 +102,10 @@ public final class AppContext {
 
     private List<Resource> seedResources() {
         return List.of(
-                new Resource("R101", "Study Room", "Library, Floor 2", 6, Resource.Status.AVAILABLE),
-                new Resource("R102", "Lecture Hall", "Academic Block A", 80, Resource.Status.AVAILABLE),
-                new Resource("R103", "Computer Lab", "IT Building, Room 4", 30, Resource.Status.AVAILABLE),
-                new Resource("R104", "Projector Kit", "AV Equipment Store", 1, Resource.Status.AVAILABLE)
+                new StudyRoom("R101", "Library, Floor 2", 6, Resource.Status.AVAILABLE),
+                new EventSpace("R102", "Academic Block A", 80, Resource.Status.AVAILABLE),
+                new LabEquipment("R103", "IT Building, Room 4", 30, Resource.Status.AVAILABLE),
+                new LabEquipment("R104", "AV Equipment Store", 1, Resource.Status.AVAILABLE)
         );
     }
 }

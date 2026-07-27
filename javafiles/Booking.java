@@ -1,12 +1,14 @@
 package com.campus.booking.model;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
  * A single booking request against a Resource, made by a User.
  * Owned by Dev2 — Business Logic & Resource Management.
  */
-public class Booking {
+public class Booking implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     public enum ApprovalStatus { PENDING, APPROVED, REJECTED, CANCELLED }
 

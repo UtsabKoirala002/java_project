@@ -17,8 +17,6 @@ import java.time.LocalDateTime;
  * Owned by Dev2 — Business Logic & Resource Management.
  */
 public class BookingManager {
-    public static final int MAX_BOOKING_HOURS = 24;
-
     private final ResourceManager<Booking> bookingStore;
     private final ResourceManager<Resource> resourceStore;
     private final FileManager fileManager;
@@ -56,8 +54,9 @@ public class BookingManager {
         }
 
         long hours = Duration.between(startTime, endTime).toHours();
-        if (hours > MAX_BOOKING_HOURS && !overrideRules) {
-            throw new InvalidBookingDurationException("Booking duration exceeds maximum allowed hours (" + MAX_BOOKING_HOURS + " hours).");
+        int maxHours = resource.getMaxDurationHours();
+        if (hours > maxHours && !overrideRules) {
+            throw new InvalidBookingDurationException("Booking duration exceeds maximum allowed hours for " + resource.getType() + " (" + maxHours + " hours).");
         }
 
         // 4. Overlap/Conflict check with APPROVED bookings
@@ -111,6 +110,13 @@ public class BookingManager {
             throw new UnauthorizedAccessException("You do not have permission to cancel this booking.");
         }
 
+        if (booking.getApprovalStatus() == Booking.ApprovalStatus.CANCELLED) {
+            throw new UnauthorizedAccessException("Booking is already cancelled.");
+        }
+        if (booking.getApprovalStatus() == Booking.ApprovalStatus.REJECTED) {
+            throw new UnauthorizedAccessException("Cannot cancel a rejected booking.");
+        }
+
         booking.setApprovalStatus(Booking.ApprovalStatus.CANCELLED);
         fileManager.saveBookings(bookingStore.getAll());
         
@@ -128,6 +134,10 @@ public class BookingManager {
         Booking booking = bookingStore.findById(bookingId);
         if (booking == null) {
             return;
+        }
+
+        if (booking.getApprovalStatus() != Booking.ApprovalStatus.PENDING) {
+            throw new UnauthorizedAccessException("Only PENDING bookings can be approved.");
         }
 
         booking.setApprovalStatus(Booking.ApprovalStatus.APPROVED);
@@ -157,6 +167,10 @@ public class BookingManager {
         Booking booking = bookingStore.findById(bookingId);
         if (booking == null) {
             return;
+        }
+
+        if (booking.getApprovalStatus() != Booking.ApprovalStatus.PENDING) {
+            throw new UnauthorizedAccessException("Only PENDING bookings can be rejected.");
         }
 
         booking.setApprovalStatus(Booking.ApprovalStatus.REJECTED);

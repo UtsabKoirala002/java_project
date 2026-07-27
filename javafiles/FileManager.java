@@ -1,18 +1,15 @@
 package com.campus.booking.persistence;
 
-import com.campus.booking.model.Admin;
 import com.campus.booking.model.Booking;
 import com.campus.booking.model.Resource;
-import com.campus.booking.model.Staff;
-import com.campus.booking.model.Student;
 import com.campus.booking.model.User;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -20,12 +17,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Flat-file persistence for the whole system.
+ * Binary serialization persistence for the system.
  */
 public class FileManager {
 
-    private static final String DELIM = "|";
-    private static final String DELIM_REGEX = "\\|";
     private static final DateTimeFormatter TS = DateTimeFormatter.ISO_LOCAL_DATE_TIME;
 
     private final Path dataDir;
@@ -39,7 +34,7 @@ public class FileManager {
         this.usersFile = dataDir.resolve("users.dat");
         this.resourcesFile = dataDir.resolve("resources.dat");
         this.bookingsFile = dataDir.resolve("bookings.dat");
-        this.logFile = dataDir.resolve("activity.log");
+        this.logFile = dataDir.resolve("system_logs.txt");
         try {
             Files.createDirectories(dataDir);
         } catch (IOException e) {
@@ -50,104 +45,43 @@ public class FileManager {
     // ---------------------------------------------------------------- users
 
     public void saveUsers(List<User> users) {
-        List<String> lines = new ArrayList<>();
-        for (User u : users) {
-            String roleData;
-            String roleTag;
-            if (u instanceof Student) {
-                roleTag = "STUDENT";
-                roleData = ((Student) u).getStudentNumber();
-            } else if (u instanceof Staff) {
-                roleTag = "STAFF";
-                roleData = ((Staff) u).getDepartment();
-            } else if (u instanceof Admin) {
-                roleTag = "ADMIN";
-                roleData = ((Admin) u).getAdminLevel();
-            } else {
-                continue;
-            }
-            lines.add(String.join(DELIM, roleTag, u.getUserId(), u.getUsername(),
-                    u.getHashedPassword(), u.getFullName(), roleData));
-        }
-        writeLines(usersFile, lines);
+        saveData(usersFile, new ArrayList<>(users));
     }
 
+    @SuppressWarnings("unchecked")
     public List<User> loadUsers() {
-        List<User> result = new ArrayList<>();
-        for (String line : readLines(usersFile)) {
-            String[] p = line.split(DELIM_REGEX, -1);
-            if (p.length < 6) {
-                continue;
-            }
-            switch (p[0]) {
-                case "STUDENT":
-                    result.add(new Student(p[1], p[2], p[3], p[4], p[5]));
-                    break;
-                case "STAFF":
-                    result.add(new Staff(p[1], p[2], p[3], p[4], p[5]));
-                    break;
-                case "ADMIN":
-                    result.add(new Admin(p[1], p[2], p[3], p[4], p[5]));
-                    break;
-                default:
-                    break;
-            }
-        }
-        return result;
+        List<User> data = (List<User>) loadData(usersFile);
+        return data != null ? data : new ArrayList<>();
     }
 
     // ----------------------------------------------------------- resources
 
     public void saveResources(List<Resource> resources) {
-        List<String> lines = new ArrayList<>();
-        for (Resource r : resources) {
-            lines.add(String.join(DELIM, r.getResourceId(), r.getType(), r.getLocation(),
-                    String.valueOf(r.getCapacity()), r.getStatus().name()));
-        }
-        writeLines(resourcesFile, lines);
+        saveData(resourcesFile, new ArrayList<>(resources));
     }
 
+    @SuppressWarnings("unchecked")
     public List<Resource> loadResources() {
-        List<Resource> result = new ArrayList<>();
-        for (String line : readLines(resourcesFile)) {
-            String[] p = line.split(DELIM_REGEX, -1);
-            if (p.length < 5) {
-                continue;
-            }
-            result.add(new Resource(p[0], p[1], p[2], Integer.parseInt(p[3]), Resource.Status.valueOf(p[4])));
-        }
-        return result;
+        List<Resource> data = (List<Resource>) loadData(resourcesFile);
+        return data != null ? data : new ArrayList<>();
     }
 
     // ------------------------------------------------------------ bookings
 
     public void saveBookings(List<Booking> bookings) {
-        List<String> lines = new ArrayList<>();
-        for (Booking b : bookings) {
-            lines.add(String.join(DELIM, b.getBookingId(), b.getResourceId(), b.getUserId(),
-                    b.getStartTime().format(TS), b.getEndTime().format(TS), b.getApprovalStatus().name()));
-        }
-        writeLines(bookingsFile, lines);
+        saveData(bookingsFile, new ArrayList<>(bookings));
     }
 
+    @SuppressWarnings("unchecked")
     public List<Booking> loadBookings() {
-        List<Booking> result = new ArrayList<>();
-        for (String line : readLines(bookingsFile)) {
-            String[] p = line.split(DELIM_REGEX, -1);
-            if (p.length < 6) {
-                continue;
-            }
-            Booking b = new Booking(p[0], p[1], p[2], LocalDateTime.parse(p[3], TS), LocalDateTime.parse(p[4], TS));
-            b.setApprovalStatus(Booking.ApprovalStatus.valueOf(p[5]));
-            result.add(b);
-        }
-        return result;
+        List<Booking> data = (List<Booking>) loadData(bookingsFile);
+        return data != null ? data : new ArrayList<>();
     }
 
     // ----------------------------------------------------------------- log
 
     public void appendLog(String entry) {
-        String line = LocalDateTime.now().format(TS) + DELIM + entry;
+        String line = LocalDateTime.now().format(TS) + " | " + entry;
         try {
             Files.writeString(logFile, line + System.lineSeparator(),
                     StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND);
@@ -158,23 +92,55 @@ public class FileManager {
 
     // ------------------------------------------------------------- helpers
 
-    private void writeLines(Path file, List<String> lines) {
-        try {
-            Files.write(file, lines, StandardCharsets.UTF_8,
-                    StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
+    private void saveData(Path file, Object data) {
+        Path backupFile = Paths.get(file.toString() + ".bak");
+        
+        // Backup before overwrite
+        if (Files.exists(file)) {
+            try {
+                Files.copy(file, backupFile, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                appendLog("ERROR | Could not create backup for " + file.getFileName());
+            }
+        }
+        
+        try (ObjectOutputStream oos = new ObjectOutputStream(Files.newOutputStream(file))) {
+            oos.writeObject(data);
         } catch (IOException e) {
-            throw new UncheckedIOException("Could not write to " + file, e);
+            appendLog("ERROR | Failed to save data to " + file.getFileName() + ": " + e.getMessage());
+            throw new UncheckedIOException("Could not save to " + file, e);
         }
     }
 
-    private List<String> readLines(Path file) {
+    private Object loadData(Path file) {
         if (!Files.exists(file)) {
-            return new ArrayList<>();
+            return null;
         }
-        try {
-            return Files.readAllLines(file, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read from " + file, e);
+
+        try (ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(file))) {
+            return ois.readObject();
+        } catch (Exception e) {
+            appendLog("ERROR | Failed to read data from " + file.getFileName() + ", attempting recovery from backup...");
+            return attemptRecovery(file);
+        }
+    }
+
+    private Object attemptRecovery(Path file) {
+        Path backupFile = Paths.get(file.toString() + ".bak");
+        if (!Files.exists(backupFile)) {
+            appendLog("ERROR | No backup file available for " + file.getFileName());
+            return null;
+        }
+
+        try (ObjectInputStream ois = new ObjectInputStream(Files.newInputStream(backupFile))) {
+            Object data = ois.readObject();
+            // Restore backup over corrupted main file
+            Files.copy(backupFile, file, StandardCopyOption.REPLACE_EXISTING);
+            appendLog("RECOVERY_SUCCESS | Successfully recovered data for " + file.getFileName() + " from backup.");
+            return data;
+        } catch (Exception e) {
+            appendLog("ERROR | Recovery failed for " + file.getFileName() + ". Backup is also corrupted.");
+            return null;
         }
     }
 }

@@ -1,7 +1,7 @@
 package com.campus.booking.gui;
 
 import com.campus.booking.AppContext;
-import com.campus.booking.manager.UserManager;
+import com.campus.booking.manager.AuthenticationManager;
 import com.campus.booking.model.User;
 
 import javax.swing.*;
@@ -11,11 +11,9 @@ import javax.swing.event.DocumentListener;
 import java.awt.*;
 import java.awt.event.*;
 import java.awt.geom.RoundRectangle2D;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Modern Login Screen with gradient background, floating card design,
- * smooth animations, and professional styling.
+ * Modern Light Theme Login Screen - Left Aligned
  */
 public class LoginFrame extends JFrame {
 
@@ -25,9 +23,10 @@ public class LoginFrame extends JFrame {
     private JLabel lblError;
     private JButton btnLogin;
     private JLabel lblWelcome;
+    private JPanel pnlRoleIndicator;
+    private JPanel pnlButton;
+    private JPanel pnlError;
     
-    private final AtomicBoolean isAnimating = new AtomicBoolean(false);
-
     public LoginFrame() {
         initializeFrame();
         initializeUI();
@@ -42,82 +41,34 @@ public class LoginFrame extends JFrame {
         setResizable(false);
         setUndecorated(true);
         
-        // Make the window rounded (only if supported)
-        try {
-            setShape(new RoundRectangle2D.Double(0, 0, 520, 620, 16, 16));
-        } catch (Exception e) {
-            // Rounded windows not supported, continue with rectangular
-        }
+        getContentPane().setBackground(UITheme.BG_PRIMARY);
+        setContentPane(createBackgroundPanel());
     }
 
-    private void initializeUI() {
-        // Main container with gradient background
-        JPanel mainPanel = new JPanel() {
+    private JPanel createBackgroundPanel() {
+        JPanel panel = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
                 Graphics2D g2d = (Graphics2D) g.create();
                 g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
                 
-                // Gradient background (dark navy to purple-ish)
                 GradientPaint gp = new GradientPaint(
-                    0, 0, new Color(0x0F, 0x17, 0x2A),
-                    getWidth(), getHeight(), new Color(0x1A, 0x0F, 0x2E)
+                    0, 0, UITheme.BG_PRIMARY,
+                    getWidth(), getHeight(), UITheme.BG_SECONDARY
                 );
                 g2d.setPaint(gp);
                 g2d.fillRect(0, 0, getWidth(), getHeight());
-                
-                // Subtle grid pattern overlay
-                g2d.setColor(new Color(255, 255, 255, 8));
-                for (int x = 0; x < getWidth(); x += 40) {
-                    for (int y = 0; y < getHeight(); y += 40) {
-                        g2d.fillRect(x, y, 1, 1);
-                    }
-                }
-                
-                // Decorative gradient circles
-                GradientPaint circle1 = new GradientPaint(
-                    50, 50, new Color(0x4F, 0x46, 0xE5, 30),
-                    150, 150, new Color(0x4F, 0x46, 0xE5, 0)
-                );
-                g2d.setPaint(circle1);
-                g2d.fillOval(-50, -50, 200, 200);
-                
-                GradientPaint circle2 = new GradientPaint(
-                    450, 500, new Color(0x7C, 0x3A, 0xED, 25),
-                    350, 400, new Color(0x7C, 0x3A, 0xED, 0)
-                );
-                g2d.setPaint(circle2);
-                g2d.fillOval(300, 400, 200, 200);
-                
                 g2d.dispose();
             }
         };
-        mainPanel.setLayout(new GridBagLayout());
-        setContentPane(mainPanel);
+        panel.setLayout(new GridBagLayout());
+        return panel;
+    }
 
-        // Close button
-        JButton btnClose = new JButton(UIUtils.Icons.X);
-        btnClose.setFont(UITheme.FONT_BUTTON);
-        btnClose.setForeground(UITheme.TEXT_MUTED);
-        btnClose.setBackground(new Color(0, 0, 0, 0));
-        btnClose.setBorderPainted(false);
-        btnClose.setContentAreaFilled(false);
-        btnClose.setFocusPainted(false);
-        btnClose.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btnClose.addActionListener(e -> {
-            animateAndExit();
-        });
+    private void initializeUI() {
+        JPanel mainPanel = (JPanel) getContentPane();
         
-        GridBagConstraints gbcClose = new GridBagConstraints();
-        gbcClose.gridx = 0;
-        gbcClose.gridy = 0;
-        gbcClose.anchor = GridBagConstraints.NORTHEAST;
-        gbcClose.insets = new Insets(15, 0, 0, 15);
-        mainPanel.add(btnClose, gbcClose);
-
-        // Card panel
         JPanel cardPanel = createLoginCard();
         
         GridBagConstraints gbcCard = new GridBagConstraints();
@@ -134,27 +85,19 @@ public class LoginFrame extends JFrame {
                 Graphics2D g2d = (Graphics2D) g.create();
                 g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                // Shadow effect
-                g2d.setColor(new Color(0, 0, 0, 50));
-                g2d.fill(new RoundRectangle2D.Double(4, 4, getWidth() - 4, getHeight() - 4, 20, 20));
-                
-                // Card background
                 g2d.setColor(UITheme.BG_CARD);
-                g2d.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 4, getHeight() - 4, 20, 20));
-                
-                // Border
-                g2d.setColor(UITheme.BORDER_LIGHT);
-                g2d.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 5, getHeight() - 5, 20, 20));
+                g2d.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 16, 16));
                 
                 g2d.dispose();
-                super.paintComponent(g);
             }
         };
         
         card.setOpaque(false);
         card.setPreferredSize(new Dimension(380, 480));
+        card.setMaximumSize(new Dimension(380, 480));
         card.setLayout(new BoxLayout(card, BoxLayout.Y_AXIS));
-        card.setBorder(new EmptyBorder(30, 35, 30, 35));
+        card.setBorder(new EmptyBorder(36, 36, 36, 36));
+        card.setBackground(UITheme.BG_CARD);
 
         // Header with icon
         JPanel headerPanel = new JPanel();
@@ -168,11 +111,8 @@ public class LoginFrame extends JFrame {
             protected void paintComponent(Graphics g) {
                 Graphics2D g2d = (Graphics2D) g.create();
                 g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                
-                // Icon background circle
-                g2d.setColor(new Color(0x4F, 0x46, 0xE5, 40));
+                g2d.setColor(new Color(79, 70, 229, 40));
                 g2d.fillOval(0, 0, 56, 56);
-                
                 g2d.dispose();
                 super.paintComponent(g);
             }
@@ -180,15 +120,13 @@ public class LoginFrame extends JFrame {
         lblIcon.setFont(new Font("Segoe UI", Font.PLAIN, 28));
         lblIcon.setForeground(UITheme.PRIMARY);
         lblIcon.setAlignmentX(Component.LEFT_ALIGNMENT);
-        lblIcon.setBorder(new EmptyBorder(0, 0, 0, 0));
         headerPanel.add(lblIcon);
         
         // Title
         JLabel lblTitle = new JLabel("Welcome Back");
-        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 24));
         lblTitle.setForeground(UITheme.TEXT_PRIMARY);
         lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
-        lblTitle.setBorder(new EmptyBorder(15, 0, 0, 0));
         headerPanel.add(lblTitle);
         
         // Subtitle
@@ -196,13 +134,11 @@ public class LoginFrame extends JFrame {
         lblWelcome.setFont(UITheme.FONT_BODY);
         lblWelcome.setForeground(UITheme.TEXT_SECONDARY);
         lblWelcome.setAlignmentX(Component.LEFT_ALIGNMENT);
-        lblWelcome.setBorder(new EmptyBorder(5, 0, 0, 0));
         headerPanel.add(lblWelcome);
         
         card.add(headerPanel);
-        card.add(Box.createVerticalStrut(35));
 
-        // Username field
+        // Username field with left-aligned label
         JPanel pnlUsername = new JPanel();
         pnlUsername.setOpaque(false);
         pnlUsername.setLayout(new BoxLayout(pnlUsername, BoxLayout.Y_AXIS));
@@ -211,19 +147,17 @@ public class LoginFrame extends JFrame {
         JLabel lblUsername = new JLabel("Username");
         lblUsername.setFont(UITheme.FONT_LABEL);
         lblUsername.setForeground(UITheme.TEXT_SECONDARY);
-        lblUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlUsername.add(lblUsername);
         pnlUsername.add(Box.createVerticalStrut(8));
         
         txtUsername = UIUtils.createTextField("Enter your username");
         txtUsername.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
         pnlUsername.add(txtUsername);
         
         card.add(pnlUsername);
-        card.add(Box.createVerticalStrut(20));
+        card.add(Box.createVerticalStrut(16));
 
-        // Password field
+        // Password field with left-aligned label
         JPanel pnlPassword = new JPanel();
         pnlPassword.setOpaque(false);
         pnlPassword.setLayout(new BoxLayout(pnlPassword, BoxLayout.Y_AXIS));
@@ -232,32 +166,45 @@ public class LoginFrame extends JFrame {
         JLabel lblPasswordLabel = new JLabel("Password");
         lblPasswordLabel.setFont(UITheme.FONT_LABEL);
         lblPasswordLabel.setForeground(UITheme.TEXT_SECONDARY);
-        lblPasswordLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         pnlPassword.add(lblPasswordLabel);
         pnlPassword.add(Box.createVerticalStrut(8));
         
         txtPassword = UIUtils.createPasswordField("Enter your password");
         txtPassword.setAlignmentX(Component.LEFT_ALIGNMENT);
-        txtPassword.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
         pnlPassword.add(txtPassword);
         
         card.add(pnlPassword);
         card.add(Box.createVerticalStrut(12));
 
-        // Role indicator with modern styling
+        // Role indicator - left aligned
+        pnlRoleIndicator = new JPanel();
+        pnlRoleIndicator.setOpaque(false);
+        pnlRoleIndicator.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlRoleIndicator.setAlignmentX(Component.LEFT_ALIGNMENT);
+        
         lblRoleIndicator = new JLabel(" ");
         lblRoleIndicator.setFont(UITheme.FONT_CAPTION);
         lblRoleIndicator.setForeground(UITheme.TEXT_MUTED);
-        lblRoleIndicator.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(lblRoleIndicator);
-        card.add(Box.createVerticalStrut(25));
+        pnlRoleIndicator.add(lblRoleIndicator);
+        
+        card.add(pnlRoleIndicator);
+        card.add(Box.createVerticalStrut(20));
 
-        // Login button
+        // Login button - full width
+        pnlButton = new JPanel();
+        pnlButton.setOpaque(false);
+        pnlButton.setLayout(new BoxLayout(pnlButton, BoxLayout.Y_AXIS));
+        pnlButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+        
         btnLogin = new JButton("Sign In") {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2d = (Graphics2D) g.create();
                 g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                
+                // Fill entire component area for full-width appearance
+                g2d.setColor(getBackground());
+                g2d.fillRect(0, 0, getWidth(), getHeight());
                 
                 Color bg = getModel().isPressed() ? UITheme.PRIMARY_DARK :
                            getModel().isRollover() ? UITheme.PRIMARY_LIGHT : UITheme.PRIMARY;
@@ -271,24 +218,69 @@ public class LoginFrame extends JFrame {
         };
         
         btnLogin.setFont(UITheme.FONT_BUTTON);
-        btnLogin.setForeground(UITheme.TEXT_PRIMARY);
+        btnLogin.setForeground(Color.WHITE);
         btnLogin.setOpaque(false);
         btnLogin.setFocusPainted(false);
         btnLogin.setBorderPainted(false);
         btnLogin.setContentAreaFilled(false);
-        btnLogin.setBorder(new EmptyBorder(0, 0, 0, 0));
-        btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
-        btnLogin.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.BUTTON_HEIGHT + 4));
+        btnLogin.setBackground(UITheme.PRIMARY);
         btnLogin.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        card.add(btnLogin);
+        btnLogin.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnLogin.setPreferredSize(new Dimension(0, UITheme.BUTTON_HEIGHT));
+        pnlButton.add(btnLogin);
+        
+        card.add(pnlButton);
         card.add(Box.createVerticalStrut(15));
 
-        // Error message
+        // Error message - left aligned
+        pnlError = new JPanel();
+        pnlError.setOpaque(false);
+        pnlError.setLayout(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        pnlError.setAlignmentX(Component.LEFT_ALIGNMENT);
+        
         lblError = new JLabel(" ");
         lblError.setFont(UITheme.FONT_CAPTION);
         lblError.setForeground(UITheme.ERROR);
-        lblError.setAlignmentX(Component.LEFT_ALIGNMENT);
-        card.add(lblError);
+        pnlError.add(lblError);
+        
+        card.add(pnlError);
+
+        // Register link - left aligned
+        JPanel pnlRegisterLink = new JPanel();
+        pnlRegisterLink.setOpaque(false);
+        pnlRegisterLink.setLayout(new FlowLayout(FlowLayout.LEFT, 5, 0));
+        pnlRegisterLink.setAlignmentX(Component.LEFT_ALIGNMENT);
+        
+        JLabel lblNoAccount = new JLabel("Don't have an account? ");
+        lblNoAccount.setFont(UITheme.FONT_BODY);
+        lblNoAccount.setForeground(UITheme.TEXT_SECONDARY);
+        
+        JLabel lblRegister = new JLabel("Register");
+        lblRegister.setFont(new Font("Segoe UI", Font.BOLD, UITheme.FONT_BODY.getSize()));
+        lblRegister.setForeground(UITheme.PRIMARY);
+        lblRegister.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        lblRegister.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                dispose();
+                SignupFrame signupFrame = new SignupFrame();
+                signupFrame.setVisible(true);
+            }
+            
+            @Override
+            public void mouseEntered(MouseEvent e) {
+                lblRegister.setText("<u>Register</u>");
+            }
+            
+            @Override
+            public void mouseExited(MouseEvent e) {
+                lblRegister.setText("Register");
+            }
+        });
+        
+        pnlRegisterLink.add(lblNoAccount);
+        pnlRegisterLink.add(lblRegister);
+        card.add(pnlRegisterLink);
 
         // Setup listeners
         setupListeners();
@@ -297,7 +289,6 @@ public class LoginFrame extends JFrame {
     }
 
     private void setupListeners() {
-        // Document listener for role detection
         txtUsername.getDocument().addDocumentListener(new DocumentListener() {
             @Override
             public void insertUpdate(DocumentEvent e) { detectRole(); }
@@ -307,11 +298,9 @@ public class LoginFrame extends JFrame {
             public void changedUpdate(DocumentEvent e) { detectRole(); }
         });
 
-        // Login action listeners
         btnLogin.addActionListener(this::handleLogin);
         txtPassword.addActionListener(this::handleLogin);
 
-        // Focus listeners for visual feedback
         txtUsername.addFocusListener(new FocusAdapter() {
             @Override
             public void focusGained(FocusEvent e) {
@@ -328,7 +317,6 @@ public class LoginFrame extends JFrame {
     }
 
     private void setupAnimations() {
-        // Fade in animation
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowOpened(WindowEvent e) {
@@ -340,26 +328,42 @@ public class LoginFrame extends JFrame {
     private void detectRole() {
         String username = txtUsername.getText().trim();
         if (username.isEmpty()) {
-            lblRoleIndicator.setText(" ");
+            pnlRoleIndicator.remove(lblRoleIndicator);
+            lblRoleIndicator = new JLabel(" ");
+            lblRoleIndicator.setFont(UITheme.FONT_CAPTION);
+            lblRoleIndicator.setForeground(UITheme.TEXT_MUTED);
+            pnlRoleIndicator.add(lblRoleIndicator);
+            pnlRoleIndicator.revalidate();
+            pnlRoleIndicator.repaint();
             return;
         }
 
-        UserManager um = AppContext.getInstance().getUserManager();
+        AuthenticationManager um = AppContext.getInstance().getAuthenticationManager();
         boolean found = false;
         
         for (User u : AppContext.getInstance().getFileManager().loadUsers()) {
             if (u.getUsername().equalsIgnoreCase(username)) {
-                String roleText = String.format("✓ Recognized as %s", u.getRoleLabel());
-                lblRoleIndicator.setText(roleText);
+                pnlRoleIndicator.remove(lblRoleIndicator);
+                String roleText = String.format("\u2713 Recognized as %s", u.getRoleLabel());
+                lblRoleIndicator = new JLabel(roleText);
+                lblRoleIndicator.setFont(UITheme.FONT_CAPTION);
                 lblRoleIndicator.setForeground(UITheme.SUCCESS);
+                pnlRoleIndicator.add(lblRoleIndicator);
+                pnlRoleIndicator.revalidate();
+                pnlRoleIndicator.repaint();
                 found = true;
                 break;
             }
         }
         
         if (!found) {
-            lblRoleIndicator.setText("✗ User not found");
+            pnlRoleIndicator.remove(lblRoleIndicator);
+            lblRoleIndicator = new JLabel("\u2717 User not found");
+            lblRoleIndicator.setFont(UITheme.FONT_CAPTION);
             lblRoleIndicator.setForeground(UITheme.TEXT_MUTED);
+            pnlRoleIndicator.add(lblRoleIndicator);
+            pnlRoleIndicator.revalidate();
+            pnlRoleIndicator.repaint();
         }
     }
 
@@ -373,14 +377,13 @@ public class LoginFrame extends JFrame {
             return;
         }
 
-        UserManager um = AppContext.getInstance().getUserManager();
+        AuthenticationManager um = AppContext.getInstance().getAuthenticationManager();
         
         if (um.login(username, password)) {
             lblError.setText(" ");
             
             User loggedInUser = um.getCurrentUser();
             
-            // Animate transition
             animateLoginSuccess(() -> {
                 SwingUtilities.invokeLater(() -> {
                     MainFrame mainFrame = new MainFrame(loggedInUser);
@@ -396,12 +399,17 @@ public class LoginFrame extends JFrame {
     }
 
     private void showError(String message) {
-        lblError.setText(message);
+        pnlError.remove(lblError);
+        lblError = new JLabel(message);
+        lblError.setFont(UITheme.FONT_CAPTION);
         lblError.setForeground(UITheme.ERROR);
+        pnlError.add(lblError);
+        pnlError.revalidate();
+        pnlError.repaint();
     }
 
     private void shakeCard() {
-        final JPanel card = (JPanel) ((JPanel) getContentPane().getComponent(0)).getComponent(1);
+        final JPanel card = (JPanel) ((JPanel) getContentPane().getComponent(0)).getComponent(0);
         final Point originalLocation = card.getLocation();
         
         Timer shakeTimer = new Timer(50, null);
@@ -423,12 +431,5 @@ public class LoginFrame extends JFrame {
 
     private void animateLoginSuccess(Runnable onComplete) {
         UIUtils.fadeOut(this, 200, onComplete);
-    }
-
-    private void animateAndExit() {
-        UIUtils.fadeOut(this, 200, () -> {
-            dispose();
-            System.exit(0);
-        });
     }
 }

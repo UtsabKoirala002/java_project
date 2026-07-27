@@ -56,6 +56,7 @@ public final class UIUtils {
         button.setContentAreaFilled(false);
         button.setBorder(new EmptyBorder(0, UITheme.SPACING_LG, 0, UITheme.SPACING_LG));
         button.setPreferredSize(new Dimension(button.getPreferredSize().width, UITheme.BUTTON_HEIGHT));
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.BUTTON_HEIGHT));
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
         
         return button;
@@ -93,6 +94,7 @@ public final class UIUtils {
         button.setContentAreaFilled(false);
         button.setBorder(new EmptyBorder(0, UITheme.SPACING_LG, 0, UITheme.SPACING_LG));
         button.setPreferredSize(new Dimension(button.getPreferredSize().width, UITheme.BUTTON_HEIGHT));
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.BUTTON_HEIGHT));
         button.setCursor(new Cursor(Cursor.HAND_CURSOR));
         
         return button;
@@ -112,12 +114,10 @@ public final class UIUtils {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                // Background
-                g2.setColor(UITheme.BG_ELEVATED);
+                g2.setColor(UITheme.BG_PRIMARY);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 
                         UITheme.RADIUS_MD, UITheme.RADIUS_MD));
                 
-                // Border
                 g2.setColor(hasFocus() ? UITheme.PRIMARY : UITheme.BORDER_LIGHT);
                 g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 1.5, getHeight() - 1.5, 
                         UITheme.RADIUS_MD, UITheme.RADIUS_MD));
@@ -125,12 +125,11 @@ public final class UIUtils {
                 
                 super.paintComponent(g);
                 
-                // Placeholder
                 if (getText().isEmpty() && !hasFocus()) {
                     Graphics2D g2d = (Graphics2D) g.create();
                     g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, 
                             RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                    g2d.setColor(UITheme.TEXT_MUTED);
+                    g2d.setColor(new Color(156, 163, 175));
                     g2d.setFont(getFont());
                     g2d.drawString(placeholder, getInsets().left + 12, getHeight() / 2 + 4);
                     g2d.dispose();
@@ -143,6 +142,7 @@ public final class UIUtils {
         field.setOpaque(false);
         field.setBorder(new EmptyBorder(0, 12, 0, 12));
         field.setPreferredSize(new Dimension(field.getPreferredSize().width, UITheme.INPUT_HEIGHT));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
         field.setCaretColor(UITheme.PRIMARY);
         
         return field;
@@ -158,7 +158,7 @@ public final class UIUtils {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                g2.setColor(UITheme.BG_ELEVATED);
+                g2.setColor(UITheme.BG_PRIMARY);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 
                         UITheme.RADIUS_MD, UITheme.RADIUS_MD));
                 
@@ -173,7 +173,7 @@ public final class UIUtils {
                     Graphics2D g2d = (Graphics2D) g.create();
                     g2d.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, 
                             RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                    g2d.setColor(UITheme.TEXT_MUTED);
+                    g2d.setColor(new Color(156, 163, 175));
                     g2d.setFont(getFont());
                     g2d.drawString(placeholder, getInsets().left + 12, getHeight() / 2 + 4);
                     g2d.dispose();
@@ -186,6 +186,7 @@ public final class UIUtils {
         field.setOpaque(false);
         field.setBorder(new EmptyBorder(0, 12, 0, 12));
         field.setPreferredSize(new Dimension(field.getPreferredSize().width, UITheme.INPUT_HEIGHT));
+        field.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
         field.setCaretColor(UITheme.PRIMARY);
         
         return field;
@@ -205,7 +206,7 @@ public final class UIUtils {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                g2.setColor(UITheme.BG_ELEVATED);
+                g2.setColor(UITheme.BG_PRIMARY);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 
                         UITheme.RADIUS_MD, UITheme.RADIUS_MD));
                 
@@ -219,9 +220,10 @@ public final class UIUtils {
         
         combo.setFont(UITheme.FONT_BODY);
         combo.setForeground(UITheme.TEXT_PRIMARY);
-        combo.setBackground(UITheme.BG_ELEVATED);
+        combo.setBackground(UITheme.BG_PRIMARY);
         combo.setOpaque(false);
         combo.setPreferredSize(new Dimension(combo.getPreferredSize().width, UITheme.INPUT_HEIGHT));
+        combo.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
         
         return combo;
     }
@@ -240,17 +242,14 @@ public final class UIUtils {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 
-                // Shadow effect
-                g2.setColor(new Color(0, 0, 0, 30));
+                g2.setColor(new Color(0, 0, 0, 8));
                 g2.fill(new RoundRectangle2D.Double(2, 2, getWidth() - 2, getHeight() - 2, 
                         UITheme.RADIUS_LG, UITheme.RADIUS_LG));
                 
-                // Card background
                 g2.setColor(UITheme.BG_CARD);
                 g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 2, getHeight() - 2, 
                         UITheme.RADIUS_LG, UITheme.RADIUS_LG));
                 
-                // Border
                 g2.setColor(UITheme.BORDER_LIGHT);
                 g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 2.5, getHeight() - 2.5, 
                         UITheme.RADIUS_LG, UITheme.RADIUS_LG));
@@ -306,8 +305,8 @@ public final class UIUtils {
      */
     public static JSeparator createSeparator() {
         JSeparator sep = new JSeparator(JSeparator.HORIZONTAL);
-        sep.setForeground(UITheme.DIVIDER);
-        sep.setBackground(UITheme.DIVIDER);
+        sep.setForeground(UITheme.BORDER_LIGHT);
+        sep.setBackground(UITheme.BORDER_LIGHT);
         return sep;
     }
 
@@ -316,7 +315,7 @@ public final class UIUtils {
     // =========================================================================
     
     /**
-     * Fades in a window smoothly (with fallback for systems without translucency support)
+     * Fades in a window smoothly
      */
     public static void fadeIn(Window window) {
         fadeIn(window, UITheme.ANIMATION_DURATION_MS);
@@ -326,7 +325,6 @@ public final class UIUtils {
      * Fades in a window smoothly with specified duration
      */
     public static void fadeIn(Window window, int durationMs) {
-        // Check if translucency is supported
         if (!isTranslucencySupported()) {
             window.setVisible(true);
             return;
@@ -358,7 +356,7 @@ public final class UIUtils {
     }
     
     /**
-     * Fades out a window smoothly (with fallback for systems without translucency support)
+     * Fades out a window smoothly
      */
     public static void fadeOut(Window window, Runnable onComplete) {
         fadeOut(window, UITheme.ANIMATION_DURATION_MS, onComplete);
@@ -368,7 +366,6 @@ public final class UIUtils {
      * Fades out a window smoothly with specified duration
      */
     public static void fadeOut(Window window, int durationMs, Runnable onComplete) {
-        // Check if translucency is supported
         if (!isTranslucencySupported()) {
             window.setVisible(false);
             if (onComplete != null) {
@@ -445,7 +442,7 @@ public final class UIUtils {
     public static JLabel createBodyLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(UITheme.FONT_BODY);
-        label.setForeground(UITheme.TEXT_SECONDARY);
+        label.setForeground(new Color(75, 85, 99));
         return label;
     }
     
@@ -455,7 +452,7 @@ public final class UIUtils {
     public static JLabel createCaptionLabel(String text) {
         JLabel label = new JLabel(text);
         label.setFont(UITheme.FONT_CAPTION);
-        label.setForeground(UITheme.TEXT_MUTED);
+        label.setForeground(new Color(156, 163, 175));
         return label;
     }
 
@@ -463,7 +460,6 @@ public final class UIUtils {
     // ICON HELPER (Text-based icons for simplicity)
     // =========================================================================
     
-    // Helper method to check if translucency is supported
     private static boolean isTranslucencySupported() {
         try {
             return GraphicsEnvironment.getLocalGraphicsEnvironment()

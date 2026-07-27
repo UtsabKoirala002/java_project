@@ -1,0 +1,9 @@
+2026-07-27T13:59:44.541946 | ERROR | Failed to read data from users.dat, attempting recovery from backup...
+2026-07-27T13:59:44.572229 | ERROR | No backup file available for users.dat
+2026-07-27T13:59:44.57407 | ERROR | Failed to read data from resources.dat, attempting recovery from backup...
+2026-07-27T13:59:44.574576 | ERROR | No backup file available for resources.dat
+2026-07-27T13:59:55.595857 | USER_LOGIN | User U001 logged in successfully.
+2026-07-27T14:00:38.737097 | USER_LOGIN | User U001 logged in successfully.
+2026-07-27T14:01:10.6411 | BOOKING_CREATED | Booking B001 created by User U001 (PENDING).
+2026-07-27T14:05:58.672475 | USER_LOGIN | User U001 logged in successfully.
+2026-07-27T14:06:22.07929 | USER_LOGOUT | User U001 logged out.

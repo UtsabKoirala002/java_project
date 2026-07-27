@@ -48,7 +48,7 @@ public class ToastNotification extends JPanel {
 
         lblMessage = new JLabel(message);
         lblMessage.setFont(UITheme.FONT_BODY);
-        lblMessage.setForeground(UITheme.TEXT_PRIMARY);
+        lblMessage.setForeground(new Color(15, 23, 42)); // Dark Slate for readability on light backgrounds
         add(lblMessage, BorderLayout.CENTER);
 
         JButton btnClose = new JButton(UIUtils.Icons.X);
