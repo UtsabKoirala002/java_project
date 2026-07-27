@@ -1,0 +1,5 @@
+"resourceId","type","location","capacity","status"
+"R101","Study Room","Library, Floor 2","6","AVAILABLE"
+"R102","Lecture Hall","Academic Block A","80","AVAILABLE"
+"R103","Computer Lab","IT Building, Room 4","30","AVAILABLE"
+"R104","Projector Kit","AV Equipment Store","1","AVAILABLE"

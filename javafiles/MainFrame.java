@@ -6,16 +6,11 @@ import com.campus.booking.exception.ResourceUnavailableException;
 import com.campus.booking.exception.UnauthorizedAccessException;
 import com.campus.booking.manager.BookingManager;
 import com.campus.booking.manager.ResourceManager;
-import com.campus.booking.manager.UserManager;
-import com.campus.booking.model.Admin;
-import com.campus.booking.model.Booking;
-import com.campus.booking.model.Resource;
-import com.campus.booking.model.Staff;
-import com.campus.booking.model.Student;
-import com.campus.booking.model.User;
-import com.campus.booking.model.Permissions;
+import com.campus.booking.manager.AuthenticationManager;
+import com.campus.booking.model.*;
 import com.campus.booking.util.BikramSambatDate;
 import com.campus.booking.persistence.FileManager;
+import com.campus.booking.gui.components.*;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -23,6 +18,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.awt.event.*;
+import java.awt.geom.RoundRectangle2D;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
@@ -30,140 +27,301 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Main application window. Dynamically loads tabs based on the authenticated user's role.
- * Includes Resource Listing, Booking Dialog with Availability Preview, Admin Dashboard,
- * User Management, Resource Management, and System Log Viewer.
- * Owned by Dev5 & Dev3.
+ * Modern Main Application Window with dashboard layout, 
+ * animated transitions, and professional styling.
  */
 public class MainFrame extends JFrame {
 
     private final User currentUser;
-    private final UserManager userManager;
+    private final AuthenticationManager userManager;
     private final BookingManager bookingManager;
     private final ResourceManager<Resource> resourceStore;
     private final ResourceManager<Booking> bookingStore;
-    private final ResourceManager<User> userStore;
 
-    private JTabbedPane tabbedPane;
+    private ModernTabbedPane tabbedPane;
+    private JLabel lblStatus;
 
-    // View components to refresh
-    private JTable tblResources;
-    private JTable tblMyBookings;
-    private JTable tblAllBookings;
-    private JTable tblAllResources;
-    private JTable tblAllUsers;
+    // Tables
+    private ModernTable tblResources;
+    private ModernTable tblMyBookings;
+    private ModernTable tblAllBookings;
+    private ModernTable tblAllResources;
+    private ModernTable tblAllUsers;
     private JTextArea txtAreaLogs;
+
+    // Dashboard cards
+    private DashboardCard cardTotalResources;
+    private DashboardCard cardPendingBookings;
+    private DashboardCard cardActiveBookings;
 
     public MainFrame(User currentUser) {
         this.currentUser = currentUser;
-        this.userManager = AppContext.getInstance().getUserManager();
+        this.userManager = AppContext.getInstance().getAuthenticationManager();
         this.bookingManager = AppContext.getInstance().getBookingManager();
         this.resourceStore = AppContext.getInstance().getResourceStore();
         this.bookingStore = AppContext.getInstance().getBookingStore();
-        this.userStore = AppContext.getInstance().getUserManager().login("admin", "admin123") ? null : null; // Hack to seed if needed, AppContext handles it.
+
+        initializeFrame();
+        initializeUI();
+        setupKeyboardShortcuts();
         
-        setTitle("Campus Booking System - " + currentUser.getFullName() + " (" + currentUser.getRoleLabel() + ")");
+        // Fade in animation
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowOpened(WindowEvent e) {
+                UIUtils.fadeIn(MainFrame.this, 250);
+            }
+        });
+    }
+
+    private void initializeFrame() {
+        setTitle("Campus Booking System");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(950, 650);
+        setSize(1200, 800);
+        setMinimumSize(new Dimension(900, 600));
         setLocationRelativeTo(null);
+    }
 
-        // Styling the layout
-        JPanel mainPane = new JPanel(new BorderLayout());
-        mainPane.setBackground(UITheme.BACKGROUND);
-        setContentPane(mainPane);
+    private void initializeUI() {
+        // Main container
+        JPanel mainPanel = new JPanel(new BorderLayout());
+        mainPanel.setBackground(UITheme.BG_PRIMARY);
+        setContentPane(mainPanel);
 
-        // Header Panel
-        JPanel pnlHeader = new JPanel(new BorderLayout());
-        pnlHeader.setBackground(UITheme.NAVY);
-        pnlHeader.setBorder(new EmptyBorder(12, 20, 12, 20));
+        // Header
+        mainPanel.add(createHeader(), BorderLayout.NORTH);
+
+        // Tab content
+        tabbedPane = new ModernTabbedPane();
         
-        JLabel lblTitle = new JLabel("Campus Resource Booking System");
-        lblTitle.setFont(UITheme.FONT_HEADER);
-        lblTitle.setForeground(Color.WHITE);
-        pnlHeader.add(lblTitle, BorderLayout.WEST);
-
-        JPanel pnlUserSection = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 0));
-        pnlUserSection.setOpaque(false);
-        JLabel lblUser = new JLabel("Logged in: " + currentUser.getFullName() + " (" + currentUser.getRoleLabel() + ")");
-        lblUser.setFont(UITheme.FONT_BODY);
-        lblUser.setForeground(Color.WHITE);
-        pnlUserSection.add(lblUser);
-
-        JButton btnLogout = new JButton("Logout");
-        btnLogout.setFont(UITheme.FONT_BUTTON);
-        btnLogout.setBackground(UITheme.STATUS_RED);
-        btnLogout.setForeground(Color.WHITE);
-        btnLogout.setFocusPainted(false);
-        btnLogout.addActionListener(e -> handleLogout());
-        pnlUserSection.add(btnLogout);
-
-        pnlHeader.add(pnlUserSection, BorderLayout.EAST);
-        mainPane.add(pnlHeader, BorderLayout.NORTH);
-
-        // Tabs initialization
-        tabbedPane = new JTabbedPane();
-        tabbedPane.setFont(UITheme.FONT_SECTION);
-        tabbedPane.setBackground(UITheme.CARD_WHITE);
-
-        // Add Resource Listing tab (for all roles)
-        tabbedPane.addTab("Browse & Book", createResourceListingPanel());
+        // Add tabs based on role
+        tabbedPane.addTab("Dashboard", createDashboardPanel());
+        tabbedPane.addTab("Browse Resources", createResourceListingPanel());
 
         if (currentUser.getPermissions().contains(Permissions.APPROVE_BOOKING)) {
-            // ADMIN TABS
-            tabbedPane.addTab("Manage Bookings", createManageBookingsPanel());
-            tabbedPane.addTab("Manage Resources", createManageResourcesPanel());
-            tabbedPane.addTab("Manage Users", createManageUsersPanel());
-            tabbedPane.addTab("System Logs", createSystemLogsPanel());
+            tabbedPane.addTab("Bookings", createManageBookingsPanel());
+            tabbedPane.addTab("Resources", createManageResourcesPanel());
+            tabbedPane.addTab("Users", createManageUsersPanel());
+            tabbedPane.addTab("Reports", createReportsPanel());
+            tabbedPane.addTab("Logs", createSystemLogsPanel());
         } else {
-            // STUDENT & STAFF TABS
             tabbedPane.addTab("My Bookings", createMyBookingsPanel());
         }
 
-        mainPane.add(tabbedPane, BorderLayout.CENTER);
+        mainPanel.add(tabbedPane, BorderLayout.CENTER);
+
+        // Status bar
+        mainPanel.add(createStatusBar(), BorderLayout.SOUTH);
+    }
+
+    private JPanel createHeader() {
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(UITheme.BG_SECONDARY);
+        header.setBorder(new EmptyBorder(16, 24, 16, 24));
+        header.setPreferredSize(new Dimension(header.getPreferredSize().width, 70));
+
+        // Left - Logo and title
+        JPanel pnlLeft = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        pnlLeft.setOpaque(false);
+
+        JLabel lblLogo = new JLabel(UIUtils.Icons.BOOKING) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2d = (Graphics2D) g.create();
+                g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2d.setColor(new Color(UITheme.PRIMARY.getRed(), UITheme.PRIMARY.getGreen(), 
+                                       UITheme.PRIMARY.getBlue(), 40));
+                g2d.fillOval(0, 0, 40, 40);
+                g2d.dispose();
+                super.paintComponent(g);
+            }
+        };
+        lblLogo.setFont(new Font("Segoe UI", Font.PLAIN, 20));
+        lblLogo.setForeground(UITheme.PRIMARY);
+        pnlLeft.add(lblLogo);
+
+        JLabel lblTitle = new JLabel("Campus Booking System");
+        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblTitle.setForeground(UITheme.TEXT_PRIMARY);
+        pnlLeft.add(lblTitle);
+
+        header.add(pnlLeft, BorderLayout.WEST);
+
+        // Right - User info and logout
+        JPanel pnlRight = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        pnlRight.setOpaque(false);
+
+        // Role badge - styled for dark theme with accent color
+        JLabel lblRole = new JLabel(currentUser.getRoleLabel(), SwingConstants.CENTER) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(new Color(UITheme.PRIMARY.getRed(), UITheme.PRIMARY.getGreen(), 
+                                       UITheme.PRIMARY.getBlue(), 60));
+                g2.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 12, 12));
+                g2.setColor(new Color(UITheme.PRIMARY.getRed(), UITheme.PRIMARY.getGreen(), 
+                                       UITheme.PRIMARY.getBlue(), 120));
+                g2.draw(new RoundRectangle2D.Double(0.5, 0.5, getWidth() - 2, getHeight() - 2, 12, 12));
+                g2.dispose();
+                super.paintComponent(g);
+            }
+        };
+        lblRole.setFont(new Font("Segoe UI", Font.BOLD, 11));
+        lblRole.setForeground(UITheme.PRIMARY_LIGHT);
+        lblRole.setOpaque(false);
+        lblRole.setBorder(new EmptyBorder(6, 14, 6, 14));
+        pnlRight.add(lblRole);
+
+        JLabel lblUser = new JLabel(currentUser.getFullName());
+        lblUser.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        lblUser.setForeground(UITheme.TEXT_PRIMARY);
+        pnlRight.add(lblUser);
+
+        JButton btnLogout = UIUtils.createOutlineButton("Logout");
+        btnLogout.addActionListener(e -> handleLogout());
+        pnlRight.add(btnLogout);
+
+        header.add(pnlRight, BorderLayout.EAST);
+
+        return header;
+    }
+
+    private JPanel createStatusBar() {
+        JPanel statusBar = new JPanel(new BorderLayout());
+        statusBar.setBackground(UITheme.BG_SECONDARY);
+        statusBar.setBorder(new EmptyBorder(8, 24, 8, 24));
+        statusBar.setPreferredSize(new Dimension(statusBar.getPreferredSize().width, 32));
+
+        lblStatus = new JLabel("Ready");
+        lblStatus.setFont(UITheme.FONT_CAPTION);
+        lblStatus.setForeground(UITheme.TEXT_MUTED);
+        statusBar.add(lblStatus, BorderLayout.WEST);
+
+        JLabel lblTime = new JLabel(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+        lblTime.setFont(UITheme.FONT_CAPTION);
+        lblTime.setForeground(UITheme.TEXT_MUTED);
+        statusBar.add(lblTime, BorderLayout.EAST);
+
+        // Update time every second
+        Timer timer = new Timer(1000, e -> {
+            lblTime.setText(LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
+        });
+        timer.start();
+
+        return statusBar;
     }
 
     private void handleLogout() {
-        userManager.logout();
-        new LoginFrame().setVisible(true);
-        this.dispose();
+        int confirm = JOptionPane.showConfirmDialog(this, 
+            "Are you sure you want to logout?", 
+            "Confirm Logout", 
+            JOptionPane.YES_NO_OPTION);
+        
+        if (confirm == JOptionPane.YES_OPTION) {
+            userManager.logout();
+            UIUtils.fadeOut(this, 200, () -> {
+                SwingUtilities.invokeLater(() -> {
+                    new LoginFrame().setVisible(true);
+                    MainFrame.this.dispose();
+                });
+            });
+        }
+    }
+
+    private void setupKeyboardShortcuts() {
+        // Ctrl+Q to quit
+        getRootPane().registerKeyboardAction(e -> {
+            handleLogout();
+        }, KeyStroke.getKeyStroke(KeyEvent.VK_Q, InputEvent.CTRL_DOWN_MASK), 
+           JComponent.WHEN_IN_FOCUSED_WINDOW);
+
+        // Escape to close dialogs
+        getRootPane().registerKeyboardAction(e -> {
+            // Handle escape if needed
+        }, KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), 
+           JComponent.WHEN_IN_FOCUSED_WINDOW);
+    }
+
+    protected void setStatus(String message) {
+        lblStatus.setText(message);
     }
 
     // =========================================================================
-    // 1. RESOURCE LISTING PANEL (FOR ALL USERS)
+    // DASHBOARD PANEL
+    // =========================================================================
+    private JPanel createDashboardPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 0));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
+
+        // Top section: welcome + cards stacked vertically
+        JPanel pnlTop = new JPanel();
+        pnlTop.setOpaque(false);
+        pnlTop.setLayout(new BoxLayout(pnlTop, BoxLayout.Y_AXIS));
+
+        // Welcome section
+        JLabel lblWelcome = new JLabel("Welcome back, " + currentUser.getFullName() + "!");
+        lblWelcome.setFont(new Font("Segoe UI", Font.BOLD, 28));
+        lblWelcome.setForeground(UITheme.TEXT_PRIMARY);
+        lblWelcome.setAlignmentX(Component.LEFT_ALIGNMENT);
+        lblWelcome.setBorder(new EmptyBorder(0, 0, 20, 0));
+        pnlTop.add(lblWelcome);
+
+        // Metrics cards - fixed height
+        JPanel pnlCards = new JPanel(new GridLayout(1, 3, 20, 0));
+        pnlCards.setOpaque(false);
+        pnlCards.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlCards.setMaximumSize(new Dimension(Integer.MAX_VALUE, 140));
+        pnlCards.setPreferredSize(new Dimension(Integer.MAX_VALUE, 140));
+
+        int totalResources = resourceStore.getAll().size();
+        long pendingBookings = bookingStore.getAll().stream()
+                .filter(b -> b.getApprovalStatus() == Booking.ApprovalStatus.PENDING)
+                .count();
+        long activeBookings = bookingStore.getAll().stream()
+                .filter(b -> b.getApprovalStatus() == Booking.ApprovalStatus.APPROVED)
+                .count();
+
+        cardTotalResources = new DashboardCard("Total Resources", 
+                String.valueOf(totalResources), UIUtils.Icons.RESOURCE, new Color(56, 189, 248));
+        cardPendingBookings = new DashboardCard("Pending Approvals", 
+                String.valueOf(pendingBookings), UIUtils.Icons.CLOCK, new Color(251, 191, 36));
+        cardActiveBookings = new DashboardCard("Active Bookings", 
+                String.valueOf(activeBookings), UIUtils.Icons.CHECK, new Color(52, 211, 153));
+
+        pnlCards.add(cardTotalResources);
+        pnlCards.add(cardPendingBookings);
+        pnlCards.add(cardActiveBookings);
+
+        pnlTop.add(pnlCards);
+
+        panel.add(pnlTop, BorderLayout.NORTH);
+
+        // Fill remaining space with empty panel
+        JPanel pnlContent = new JPanel(new BorderLayout());
+        pnlContent.setOpaque(false);
+        panel.add(pnlContent, BorderLayout.CENTER);
+
+        return panel;
+    }
+
+    // =========================================================================
+    // RESOURCE LISTING PANEL
     // =========================================================================
     private JPanel createResourceListingPanel() {
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        // Filters panel at top
-        JPanel pnlFilters = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 5));
-        pnlFilters.setBackground(UITheme.CARD_WHITE);
-        pnlFilters.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_GREY, 1));
-
-        JLabel lblType = new JLabel("Type:");
-        lblType.setFont(UITheme.FONT_LABEL);
-        pnlFilters.add(lblType);
-
-        JComboBox<String> cbType = new JComboBox<>(new String[]{"All", "Study Room", "Lecture Hall", "Computer Lab", "Projector Kit"});
-        cbType.setFont(UITheme.FONT_BODY);
-        pnlFilters.add(cbType);
-
-        JLabel lblLocation = new JLabel("Location:");
-        lblLocation.setFont(UITheme.FONT_LABEL);
-        pnlFilters.add(lblLocation);
-
-        JComboBox<String> cbLocation = new JComboBox<>(new String[]{"All", "Library", "Academic Block A", "IT Building", "AV Equipment Store"});
-        cbLocation.setFont(UITheme.FONT_BODY);
-        pnlFilters.add(cbLocation);
-
+        // Filters
+        JPanel pnlFilters = createFilterPanel();
         panel.add(pnlFilters, BorderLayout.NORTH);
 
-        // Resources Table
+        // Table
         String[] columns = {"Resource ID", "Type", "Location", "Capacity", "Status"};
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
@@ -171,907 +329,850 @@ public class MainFrame extends JFrame {
                 return false;
             }
         };
-        tblResources = new JTable(model);
-        tblResources.setFont(UITheme.FONT_BODY);
-        tblResources.setRowHeight(25);
-        tblResources.getTableHeader().setFont(UITheme.FONT_LABEL);
+        tblResources = new ModernTable(model);
+        loadResourcesData();
+
         JScrollPane scrollPane = new JScrollPane(tblResources);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        scrollPane.getViewport().setOpaque(false);
         panel.add(scrollPane, BorderLayout.CENTER);
 
-        // Action Panel at bottom
+        // Actions
         JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        pnlActions.setBackground(UITheme.BACKGROUND);
-        JButton btnBook = new JButton("Book Selected Resource");
-        btnBook.setFont(UITheme.FONT_BUTTON);
-        btnBook.setBackground(UITheme.ACCENT_BLUE);
-        btnBook.setForeground(Color.WHITE);
-        btnBook.setFocusPainted(false);
+        pnlActions.setOpaque(false);
+
+        JButton btnBook = UIUtils.createButton("Book Selected", UITheme.PRIMARY);
         btnBook.setEnabled(false);
+        btnBook.addActionListener(e -> openBookingDialog());
         pnlActions.add(btnBook);
         panel.add(pnlActions, BorderLayout.SOUTH);
 
-        // Load data helper
-        Runnable loadTableData = () -> {
-            model.setRowCount(0);
-            String selType = (String) cbType.getSelectedItem();
-            String selLoc = (String) cbLocation.getSelectedItem();
-
-            for (Resource r : resourceStore.getAll()) {
-                boolean matchType = selType.equals("All") || r.getType().equalsIgnoreCase(selType);
-                boolean matchLoc = selLoc.equals("All") || r.getLocation().toLowerCase().contains(selLoc.toLowerCase());
-                if (matchType && matchLoc) {
-                    model.addRow(new Object[]{
-                            r.getResourceId(),
-                            r.getType(),
-                            r.getLocation(),
-                            r.getCapacity(),
-                            r.getStatus()
-                    });
-                }
-            }
-        };
-
-        // Listeners for selection & filters
-        cbType.addActionListener(e -> loadTableData.run());
-        cbLocation.addActionListener(e -> loadTableData.run());
-
+        // Selection listener
         tblResources.getSelectionModel().addListSelectionListener(e -> {
-            int selectedRow = tblResources.getSelectedRow();
-            if (selectedRow >= 0) {
-                String statusStr = tblResources.getValueAt(selectedRow, 4).toString();
-                if (statusStr.equalsIgnoreCase("INACTIVE")) {
-                    btnBook.setEnabled(false);
-                    btnBook.setBackground(UITheme.ACCENT_BLUE_DISABLED);
-                    btnBook.setToolTipText("This resource has no available slots.");
-                } else {
-                    btnBook.setEnabled(true);
-                    btnBook.setBackground(UITheme.ACCENT_BLUE);
-                    btnBook.setToolTipText(null);
-                }
-            } else {
-                btnBook.setEnabled(false);
-                btnBook.setBackground(UITheme.ACCENT_BLUE_DISABLED);
-                btnBook.setToolTipText(null);
-            }
-        });
-
-        btnBook.addActionListener(e -> {
-            int selectedRow = tblResources.getSelectedRow();
-            if (selectedRow >= 0) {
-                String resId = tblResources.getValueAt(selectedRow, 0).toString();
-                Resource resource = resourceStore.findById(resId);
-                if (resource != null) {
-                    openBookingDialog(resource);
+            if (!e.getValueIsAdjusting()) {
+                int row = tblResources.getSelectedRow();
+                if (row >= 0) {
+                    String status = tblResources.getValueAt(row, 4).toString();
+                    btnBook.setEnabled(!status.equalsIgnoreCase("INACTIVE"));
                 }
             }
         });
 
-        loadTableData.run();
         return panel;
     }
 
-    // =========================================================================
-    // 2. BOOKING DIALOG WITH AVAILABILITY PREVIEW
-    // =========================================================================
-    private void openBookingDialog(Resource resource) {
-        JDialog dialog = new JDialog(this, "Request Booking - " + resource.getType(), true);
-        dialog.setSize(480, 420);
-        dialog.setLocationRelativeTo(this);
-        dialog.setLayout(new BorderLayout());
+    private JPanel createFilterPanel() {
+        JPanel pnlFilters = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        pnlFilters.setOpaque(false);
 
-        // Header Panel inside Dialog
-        JPanel pnlDlgHeader = new JPanel(new GridLayout(2, 1, 5, 5));
-        pnlDlgHeader.setBackground(UITheme.NAVY);
-        pnlDlgHeader.setBorder(new EmptyBorder(10, 15, 10, 15));
-        JLabel lblTitle = new JLabel("Book: " + resource.getType() + " (" + resource.getResourceId() + ")");
-        lblTitle.setFont(UITheme.FONT_HEADER);
-        lblTitle.setForeground(Color.WHITE);
-        JLabel lblLoc = new JLabel("Location: " + resource.getLocation() + " | Capacity: " + resource.getCapacity());
-        lblLoc.setFont(UITheme.FONT_BODY);
-        lblLoc.setForeground(Color.WHITE);
-        pnlDlgHeader.add(lblTitle);
-        pnlDlgHeader.add(lblLoc);
-        dialog.add(pnlDlgHeader, BorderLayout.NORTH);
+        JLabel lblType = new JLabel("Type:");
+        lblType.setFont(UITheme.FONT_LABEL);
+        lblType.setForeground(UITheme.TEXT_SECONDARY);
+        pnlFilters.add(lblType);
 
-        // Form Panel
-        JPanel pnlForm = new JPanel(new GridBagLayout());
-        pnlForm.setBackground(UITheme.BACKGROUND);
-        pnlForm.setBorder(new EmptyBorder(15, 20, 15, 20));
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(6, 6, 6, 6);
+        JComboBox<String> cbType = UIUtils.createComboBox(
+                new String[]{"All", "Study Room", "Lecture Hall", "Computer Lab", "Projector Kit"});
+        pnlFilters.add(cbType);
 
-        // Preview Strip (Dynamic)
-        JPanel pnlPreview = new JPanel(new BorderLayout());
-        pnlPreview.setBackground(UITheme.UNKNOWN_BG);
-        pnlPreview.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_GREY, 1));
-        JLabel lblPreview = new JLabel("Enter date & time range to preview availability...", SwingConstants.CENTER);
-        lblPreview.setFont(UITheme.FONT_BANNER);
-        lblPreview.setForeground(UITheme.UNKNOWN_TEXT);
-        pnlPreview.add(lblPreview, BorderLayout.CENTER);
-        pnlPreview.setPreferredSize(new Dimension(420, 35));
+        JLabel lblLocation = new JLabel("Location:");
+        lblLocation.setFont(UITheme.FONT_LABEL);
+        lblLocation.setForeground(UITheme.TEXT_SECONDARY);
+        pnlFilters.add(lblLocation);
 
-        gbc.gridx = 0; gbc.gridy = 0; gbc.gridwidth = 2;
-        pnlForm.add(pnlPreview, gbc);
+        JComboBox<String> cbLocation = UIUtils.createComboBox(
+                new String[]{"All", "Library", "Academic Block A", "IT Building", "AV Equipment Store"});
+        pnlFilters.add(cbLocation);
 
-        // Inputs
-        gbc.gridwidth = 1;
-
-        gbc.gridx = 0; gbc.gridy = 1;
-        pnlForm.add(new JLabel("Start Date (BS):"), gbc);
-        gbc.gridx = 1;
-        JTextField txtStartDate = new JTextField("5 Shrawan 2083");
-        txtStartDate.setFont(UITheme.FONT_BODY);
-        pnlForm.add(txtStartDate, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 2;
-        pnlForm.add(new JLabel("Start Time (HH:MM):"), gbc);
-        gbc.gridx = 1;
-        JTextField txtStartTime = new JTextField("10:00");
-        txtStartTime.setFont(UITheme.FONT_BODY);
-        pnlForm.add(txtStartTime, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 3;
-        pnlForm.add(new JLabel("End Date (BS):"), gbc);
-        gbc.gridx = 1;
-        JTextField txtEndDate = new JTextField("5 Shrawan 2083");
-        txtEndDate.setFont(UITheme.FONT_BODY);
-        pnlForm.add(txtEndDate, gbc);
-
-        gbc.gridx = 0; gbc.gridy = 4;
-        pnlForm.add(new JLabel("End Time (HH:MM):"), gbc);
-        gbc.gridx = 1;
-        JTextField txtEndTime = new JTextField("12:00");
-        txtEndTime.setFont(UITheme.FONT_BODY);
-        pnlForm.add(txtEndTime, gbc);
-
-        // Admin Override check
-        JCheckBox chkOverride = new JCheckBox("Override Rules (Admin Only)");
-        chkOverride.setFont(UITheme.FONT_LABEL);
-        chkOverride.setOpaque(false);
-        chkOverride.setEnabled(currentUser.getPermissions().contains(Permissions.APPROVE_BOOKING));
-        gbc.gridx = 0; gbc.gridy = 5; gbc.gridwidth = 2;
-        pnlForm.add(chkOverride, gbc);
-
-        dialog.add(pnlForm, BorderLayout.CENTER);
-
-        // Buttons at bottom
-        JPanel pnlDlgButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 10));
-        pnlDlgButtons.setBackground(UITheme.BACKGROUND);
-        JButton btnSubmit = new JButton("Request Booking");
-        btnSubmit.setFont(UITheme.FONT_BUTTON);
-        btnSubmit.setBackground(UITheme.ACCENT_BLUE);
-        btnSubmit.setForeground(Color.WHITE);
-        btnSubmit.setFocusPainted(false);
-        JButton btnCancel = new JButton("Cancel");
-        btnCancel.setFont(UITheme.FONT_BUTTON);
-        btnCancel.setBackground(UITheme.BORDER_GREY);
-        btnCancel.setFocusPainted(false);
-        pnlDlgButtons.add(btnCancel);
-        pnlDlgButtons.add(btnSubmit);
-        dialog.add(pnlDlgButtons, BorderLayout.SOUTH);
-
-        // Dynamic preview handler
-        Runnable updatePreview = () -> {
-            try {
-                BikramSambatDate bsStart = BikramSambatDate.parse(txtStartDate.getText());
-                BikramSambatDate bsEnd = BikramSambatDate.parse(txtEndDate.getText());
-                LocalDate dStart = bsStart.toGregorian();
-                LocalDate dEnd = bsEnd.toGregorian();
-                LocalTime tStart = LocalTime.parse(txtStartTime.getText());
-                LocalTime tEnd = LocalTime.parse(txtEndTime.getText());
-
-                LocalDateTime start = LocalDateTime.of(dStart, tStart);
-                LocalDateTime end = LocalDateTime.of(dEnd, tEnd);
-
-                if (end.isBefore(start) || end.isEqual(start)) {
-                    lblPreview.setText("End time must be after start time");
-                    pnlPreview.setBackground(UITheme.CONFLICT_BG);
-                    lblPreview.setForeground(UITheme.CONFLICT_TEXT);
-                    btnSubmit.setEnabled(false);
-                    return;
-                }
-
-                long hours = java.time.Duration.between(start, end).toHours();
-                if (hours > BookingManager.MAX_BOOKING_HOURS && !chkOverride.isSelected()) {
-                    lblPreview.setText("Max booking duration is " + BookingManager.MAX_BOOKING_HOURS + " hours.");
-                    pnlPreview.setBackground(UITheme.CONFLICT_BG);
-                    lblPreview.setForeground(UITheme.CONFLICT_TEXT);
-                    btnSubmit.setEnabled(false);
-                    return;
-                }
-
-                // Check overlap in memory
-                boolean overlap = false;
-                Booking temp = new Booking("temp", resource.getResourceId(), currentUser.getUserId(), start, end);
-                for (Booking b : bookingStore.getAll()) {
-                    if (b.getResourceId().equals(resource.getResourceId()) && b.getApprovalStatus() == Booking.ApprovalStatus.APPROVED) {
-                        if (temp.overlapsWith(b)) {
-                            overlap = true;
-                            break;
-                        }
-                    }
-                }
-
-                if (overlap) {
-                    if (chkOverride.isSelected()) {
-                        lblPreview.setText("Overlap detected! Admin override is active.");
-                        pnlPreview.setBackground(UITheme.UNKNOWN_BG);
-                        lblPreview.setForeground(UITheme.UNKNOWN_TEXT);
-                        btnSubmit.setEnabled(true);
-                    } else {
-                        lblPreview.setText("This resource is already booked for part of this window");
-                        pnlPreview.setBackground(UITheme.CONFLICT_BG);
-                        lblPreview.setForeground(UITheme.CONFLICT_TEXT);
-                        btnSubmit.setEnabled(false);
-                    }
-                } else {
-                    lblPreview.setText("This resource is available");
-                    pnlPreview.setBackground(UITheme.AVAILABLE_BG);
-                    lblPreview.setForeground(UITheme.AVAILABLE_TEXT);
-                    btnSubmit.setEnabled(true);
-                }
-
-            } catch (Exception ex) {
-                lblPreview.setText("Malformed dates or times. Use format: 5 Shrawan 2083 & HH:MM");
-                pnlPreview.setBackground(UITheme.UNKNOWN_BG);
-                lblPreview.setForeground(UITheme.UNKNOWN_TEXT);
-                btnSubmit.setEnabled(false);
-            }
+        // Filter action
+        ActionListener filterAction = e -> {
+            loadResourcesData((String) cbType.getSelectedItem(), (String) cbLocation.getSelectedItem());
         };
+        cbType.addActionListener(filterAction);
+        cbLocation.addActionListener(filterAction);
 
-        // Hook listeners
-        DocumentListener dl = new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { updatePreview.run(); }
-            public void removeUpdate(DocumentEvent e) { updatePreview.run(); }
-            public void changedUpdate(DocumentEvent e) { updatePreview.run(); }
-        };
-        txtStartDate.getDocument().addDocumentListener(dl);
-        txtStartTime.getDocument().addDocumentListener(dl);
-        txtEndDate.getDocument().addDocumentListener(dl);
-        txtEndTime.getDocument().addDocumentListener(dl);
-        chkOverride.addActionListener(e -> updatePreview.run());
-
-        // Cancel action
-        btnCancel.addActionListener(e -> dialog.dispose());
-
-        // Submit action
-        btnSubmit.addActionListener(e -> {
-            try {
-                BikramSambatDate bsStart = BikramSambatDate.parse(txtStartDate.getText());
-                BikramSambatDate bsEnd = BikramSambatDate.parse(txtEndDate.getText());
-                LocalDateTime start = LocalDateTime.of(bsStart.toGregorian(), LocalTime.parse(txtStartTime.getText()));
-                LocalDateTime end = LocalDateTime.of(bsEnd.toGregorian(), LocalTime.parse(txtEndTime.getText()));
-
-                bookingManager.createBooking(resource.getResourceId(), currentUser.getUserId(), start, end, currentUser, chkOverride.isSelected());
-                JOptionPane.showMessageDialog(dialog, "Booking request submitted successfully!", "Success", JOptionPane.INFORMATION_MESSAGE);
-                dialog.dispose();
-
-                // Refresh listings
-                if (tblResources != null) refreshTable(tblResources);
-                if (tblMyBookings != null) refreshMyBookingsData();
-                if (tblAllBookings != null) refreshAllBookingsData();
-                if (tblAllResources != null) refreshAllResourcesData();
-            } catch (InvalidBookingDurationException | ResourceUnavailableException | UnauthorizedAccessException ex) {
-                JOptionPane.showMessageDialog(dialog, "Error: " + ex.getMessage(), "Booking Error", JOptionPane.ERROR_MESSAGE);
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(dialog, "Formatting error: " + ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-            }
-        });
-
-        // Trigger initial check
-        updatePreview.run();
-        dialog.setVisible(true);
+        return pnlFilters;
     }
 
-    // =========================================================================
-    // 3. STUDENT/STAFF - MY BOOKINGS PANEL
-    // =========================================================================
-    private JPanel createMyBookingsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
-
-        JLabel lblTitle = new JLabel("My Booking Requests");
-        lblTitle.setFont(UITheme.FONT_SECTION);
-        panel.add(lblTitle, BorderLayout.NORTH);
-
-        String[] columns = {"Booking ID", "Resource ID", "Start Time", "End Time", "Approval Status"};
-        DefaultTableModel model = new DefaultTableModel(columns, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) { return false; }
-        };
-        tblMyBookings = new JTable(model);
-        tblMyBookings.setFont(UITheme.FONT_BODY);
-        tblMyBookings.setRowHeight(25);
-        JScrollPane scrollPane = new JScrollPane(tblMyBookings);
-        panel.add(scrollPane, BorderLayout.CENTER);
-
-        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
-        pnlActions.setBackground(UITheme.BACKGROUND);
-        JButton btnCancel = new JButton("Cancel Selected Booking");
-        btnCancel.setFont(UITheme.FONT_BUTTON);
-        btnCancel.setBackground(UITheme.STATUS_RED);
-        btnCancel.setForeground(Color.WHITE);
-        btnCancel.setEnabled(false);
-        pnlActions.add(btnCancel);
-        panel.add(pnlActions, BorderLayout.SOUTH);
-
-        tblMyBookings.getSelectionModel().addListSelectionListener(e -> {
-            int selectedRow = tblMyBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String status = tblMyBookings.getValueAt(selectedRow, 4).toString();
-                btnCancel.setEnabled(status.equalsIgnoreCase("PENDING") || status.equalsIgnoreCase("APPROVED"));
-            } else {
-                btnCancel.setEnabled(false);
-            }
-        });
-
-        btnCancel.addActionListener(e -> {
-            int selectedRow = tblMyBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String bId = tblMyBookings.getValueAt(selectedRow, 0).toString();
-                try {
-                    bookingManager.cancelBooking(bId, currentUser);
-                    JOptionPane.showMessageDialog(this, "Booking cancelled successfully.", "Cancelled", JOptionPane.INFORMATION_MESSAGE);
-                    refreshMyBookingsData();
-                    if (tblResources != null) refreshTable(tblResources);
-                } catch (UnauthorizedAccessException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        });
-
-        refreshMyBookingsData();
-        return panel;
+    private void loadResourcesData() {
+        loadResourcesData("All", "All");
     }
 
-    private void refreshMyBookingsData() {
-        if (tblMyBookings == null) return;
-        DefaultTableModel model = (DefaultTableModel) tblMyBookings.getModel();
+    private void loadResourcesData(String typeFilter, String locationFilter) {
+        DefaultTableModel model = (DefaultTableModel) tblResources.getModel();
         model.setRowCount(0);
-        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-        for (Booking b : bookingStore.getAll()) {
-            if (b.getUserId().equals(currentUser.getUserId())) {
+
+        for (Resource r : resourceStore.getAll()) {
+            boolean matchType = typeFilter.equals("All") || r.getType().equalsIgnoreCase(typeFilter);
+            boolean matchLoc = locationFilter.equals("All") || r.getLocation().toLowerCase().contains(locationFilter.toLowerCase());
+            
+            if (matchType && matchLoc) {
                 model.addRow(new Object[]{
-                        b.getBookingId(),
-                        b.getResourceId(),
-                        b.getStartTime().format(dtf),
-                        b.getEndTime().format(dtf),
-                        b.getApprovalStatus()
+                    r.getResourceId(),
+                    r.getType(),
+                    r.getLocation(),
+                    r.getCapacity(),
+                    r.getStatus().name()
                 });
             }
         }
     }
 
     // =========================================================================
-    // 4. ADMIN - MANAGE BOOKINGS PANEL
+    // BOOKING DIALOG
     // =========================================================================
-    private JPanel createManageBookingsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
+    private void openBookingDialog() {
+        int selectedRow = tblResources.getSelectedRow();
+        if (selectedRow < 0) return;
 
-        JLabel lblTitle = new JLabel("All System Bookings & Approval Queue");
-        lblTitle.setFont(UITheme.FONT_SECTION);
+        String resId = tblResources.getValueAt(selectedRow, 0).toString();
+        Resource resource = resourceStore.findById(resId);
+        if (resource == null) return;
+
+        JDialog dialog = new JDialog(this, "Book Resource", true);
+        dialog.setSize(500, 450);
+        dialog.setLocationRelativeTo(this);
+        dialog.setUndecorated(true);
+        
+        // Make the dialog rounded (only if supported)
+        try {
+            dialog.setShape(new RoundRectangle2D.Double(0, 0, 500, 450, 16, 16));
+        } catch (Exception e) {
+            // Rounded windows not supported, continue with rectangular
+        }
+
+        JPanel pnlMain = new JPanel(new BorderLayout(0, 0));
+        pnlMain.setBackground(UITheme.BG_CARD);
+        dialog.setContentPane(pnlMain);
+
+        // Header
+        JPanel pnlHeader = new JPanel(new BorderLayout());
+        pnlHeader.setBackground(UITheme.PRIMARY);
+        pnlHeader.setBorder(new EmptyBorder(20, 24, 20, 24));
+
+        JLabel lblTitle = new JLabel(UIUtils.Icons.BOOKING + " Book: " + resource.getType());
+        lblTitle.setFont(new Font("Segoe UI", Font.BOLD, 20));
+        lblTitle.setForeground(UITheme.TEXT_PRIMARY);
+        pnlHeader.add(lblTitle, BorderLayout.WEST);
+
+        JButton btnClose = new JButton(UIUtils.Icons.X);
+        btnClose.setFont(UITheme.FONT_BUTTON);
+        btnClose.setForeground(UITheme.TEXT_PRIMARY);
+        btnClose.setBackground(new Color(0, 0, 0, 0));
+        btnClose.setBorderPainted(false);
+        btnClose.setContentAreaFilled(false);
+        btnClose.addActionListener(e -> dialog.dispose());
+        pnlHeader.add(btnClose, BorderLayout.EAST);
+
+        pnlMain.add(pnlHeader, BorderLayout.NORTH);
+
+        // Form
+        JPanel pnlForm = new JPanel(new GridBagLayout());
+        pnlForm.setBackground(UITheme.BG_CARD);
+        pnlForm.setBorder(new EmptyBorder(24, 24, 24, 24));
+
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.insets = new Insets(8, 8, 8, 8);
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.gridwidth = 2;
+
+        // Preview panel
+        JPanel pnlPreview = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                Graphics2D g2d = (Graphics2D) g.create();
+                g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2d.setColor(UITheme.BG_ELEVATED);
+                g2d.fill(new RoundRectangle2D.Double(0, 0, getWidth() - 1, getHeight() - 1, 8, 8));
+                g2d.dispose();
+                super.paintComponent(g);
+            }
+        };
+        pnlPreview.setOpaque(false);
+        pnlPreview.setPreferredSize(new Dimension(400, 40));
+        pnlPreview.setLayout(new GridBagLayout());
+        
+        JLabel lblPreview = new JLabel("Enter date & time to check availability");
+        lblPreview.setFont(UITheme.FONT_LABEL);
+        lblPreview.setForeground(UITheme.TEXT_SECONDARY);
+        pnlPreview.add(lblPreview);
+        
+        pnlForm.add(pnlPreview, gbc);
+
+        // Form fields
+        gbc.gridwidth = 1;
+        
+        String[] timeSlots = {
+            "08:00", "09:00", "10:00", "11:00", "12:00", "13:00", 
+            "14:00", "15:00", "16:00", "17:00", "18:00", "19:00", "20:00"
+        };
+        
+        JTextField txtStartDate = createFormField(pnlForm, gbc, "Start Date (BS):", "5 Shrawan 2083");
+        JComboBox<String> cbStartTime = createComboField(pnlForm, gbc, "Start Time:", timeSlots, "10:00");
+        JTextField txtEndDate = createFormField(pnlForm, gbc, "End Date (BS):", "5 Shrawan 2083");
+        JComboBox<String> cbEndTime = createComboField(pnlForm, gbc, "End Time:", timeSlots, "12:00");
+
+        JCheckBox chkOverride = new JCheckBox("Admin Override");
+        chkOverride.setFont(UITheme.FONT_LABEL);
+        chkOverride.setForeground(UITheme.TEXT_SECONDARY);
+        chkOverride.setOpaque(false);
+        chkOverride.setEnabled(currentUser.getPermissions().contains(Permissions.APPROVE_BOOKING));
+        gbc.gridx = 0;
+        gbc.gridy += 10;
+        gbc.gridwidth = 2;
+        pnlForm.add(chkOverride, gbc);
+
+        pnlMain.add(pnlForm, BorderLayout.CENTER);
+
+        // Buttons
+        JPanel pnlButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 16));
+        pnlButtons.setBackground(UITheme.BG_CARD);
+
+        JButton btnCancel = UIUtils.createOutlineButton("Cancel");
+        btnCancel.addActionListener(e -> dialog.dispose());
+        pnlButtons.add(btnCancel);
+
+        JButton btnSubmit = UIUtils.createButton("Submit Booking", UITheme.PRIMARY);
+        pnlButtons.add(btnSubmit);
+
+        pnlMain.add(pnlButtons, BorderLayout.SOUTH);
+
+        // Preview update logic
+        Runnable updatePreview = () -> {
+            try {
+                BikramSambatDate bsStart = BikramSambatDate.parse(txtStartDate.getText());
+                BikramSambatDate bsEnd = BikramSambatDate.parse(txtEndDate.getText());
+                LocalDateTime start = LocalDateTime.of(bsStart.toGregorian(), LocalTime.parse((String) cbStartTime.getSelectedItem()));
+                LocalDateTime end = LocalDateTime.of(bsEnd.toGregorian(), LocalTime.parse((String) cbEndTime.getSelectedItem()));
+
+                if (end.isBefore(start) || end.isEqual(start)) {
+                    lblPreview.setText("End time must be after start time");
+                    lblPreview.setForeground(UITheme.ERROR);
+                    return;
+                }
+
+                boolean hasConflict = false;
+                Booking temp = new Booking("temp", resource.getResourceId(), currentUser.getUserId(), start, end);
+                for (Booking b : bookingStore.getAll()) {
+                    if (b.getResourceId().equals(resource.getResourceId()) && 
+                        b.getApprovalStatus() == Booking.ApprovalStatus.APPROVED && 
+                        temp.overlapsWith(b)) {
+                        hasConflict = true;
+                        break;
+                    }
+                }
+
+                if (hasConflict && !chkOverride.isSelected()) {
+                    lblPreview.setText("Conflicts with existing booking");
+                    lblPreview.setForeground(UITheme.ERROR);
+                } else {
+                    lblPreview.setText(hasConflict ? "Conflict (Override Active)" : "Available");
+                    lblPreview.setForeground(hasConflict ? UITheme.WARNING : UITheme.SUCCESS);
+                }
+            } catch (Exception ex) {
+                lblPreview.setText("Invalid date/time format");
+                lblPreview.setForeground(UITheme.TEXT_MUTED);
+            }
+        };
+
+        DocumentListener dl = new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { updatePreview.run(); }
+            public void removeUpdate(DocumentEvent e) { updatePreview.run(); }
+            public void changedUpdate(DocumentEvent e) { updatePreview.run(); }
+        };
+        txtStartDate.getDocument().addDocumentListener(dl);
+        cbStartTime.addActionListener(e -> updatePreview.run());
+        txtEndDate.getDocument().addDocumentListener(dl);
+        cbEndTime.addActionListener(e -> updatePreview.run());
+        chkOverride.addActionListener(e -> updatePreview.run());
+
+        // Submit action
+        btnSubmit.addActionListener(e -> {
+            try {
+                BikramSambatDate bsStart = BikramSambatDate.parse(txtStartDate.getText());
+                BikramSambatDate bsEnd = BikramSambatDate.parse(txtEndDate.getText());
+                LocalDateTime start = LocalDateTime.of(bsStart.toGregorian(), LocalTime.parse((String) cbStartTime.getSelectedItem()));
+                LocalDateTime end = LocalDateTime.of(bsEnd.toGregorian(), LocalTime.parse((String) cbEndTime.getSelectedItem()));
+
+                bookingManager.createBooking(resource.getResourceId(), currentUser.getUserId(), 
+                        start, end, currentUser, chkOverride.isSelected());
+                
+                ToastNotification.show(getLayeredPane(), "Booking submitted successfully!", ToastNotification.Type.SUCCESS);
+                dialog.dispose();
+                refreshAllData();
+            } catch (Exception ex) {
+                ToastNotification.show(getLayeredPane(), ex.getMessage(), ToastNotification.Type.ERROR);
+            }
+        });
+
+        updatePreview.run();
+        dialog.setVisible(true);
+    }
+
+    private JTextField createFormField(JPanel panel, GridBagConstraints gbc, String label, String defaultValue) {
+        gbc.gridx = 0;
+        gbc.gridy++;
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(UITheme.FONT_LABEL);
+        lbl.setForeground(UITheme.TEXT_SECONDARY);
+        panel.add(lbl, gbc);
+
+        gbc.gridx = 1;
+        JTextField field = UIUtils.createTextField(defaultValue);
+        field.setPreferredSize(new Dimension(200, UITheme.INPUT_HEIGHT));
+        panel.add(field, gbc);
+
+        return field;
+    }
+
+    private JComboBox<String> createComboField(JPanel panel, GridBagConstraints gbc, String label, String[] items, String defaultValue) {
+        gbc.gridx = 0;
+        gbc.gridy++;
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(UITheme.FONT_LABEL);
+        lbl.setForeground(UITheme.TEXT_SECONDARY);
+        panel.add(lbl, gbc);
+
+        gbc.gridx = 1;
+        JComboBox<String> combo = UIUtils.createComboBox(items);
+        combo.setSelectedItem(defaultValue);
+        combo.setPreferredSize(new Dimension(200, UITheme.INPUT_HEIGHT));
+        panel.add(combo, gbc);
+
+        return combo;
+    }
+
+    // =========================================================================
+    // MY BOOKINGS PANEL
+    // =========================================================================
+    private JPanel createMyBookingsPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
+
+        JLabel lblTitle = UIUtils.createSectionTitle("My Bookings");
         panel.add(lblTitle, BorderLayout.NORTH);
 
-        String[] columns = {"Booking ID", "Resource ID", "User ID", "Start Time", "End Time", "Status", "Conflict Warning"};
+        String[] columns = {"Booking ID", "Resource", "Start", "End", "Status"};
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
         };
-        tblAllBookings = new JTable(model);
-        tblAllBookings.setFont(UITheme.FONT_BODY);
-        tblAllBookings.setRowHeight(25);
-        JScrollPane scrollPane = new JScrollPane(tblAllBookings);
+        tblMyBookings = new ModernTable(model);
+        loadMyBookingsData();
+
+        JScrollPane scrollPane = new JScrollPane(tblMyBookings);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
         panel.add(scrollPane, BorderLayout.CENTER);
 
-        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 15, 5));
-        pnlActions.setBackground(UITheme.BACKGROUND);
-        
-        JButton btnApprove = new JButton("Approve");
-        btnApprove.setBackground(UITheme.ACCENT_BLUE);
-        btnApprove.setForeground(Color.WHITE);
-        btnApprove.setFont(UITheme.FONT_BUTTON);
-        btnApprove.setEnabled(false);
+        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        pnlActions.setOpaque(false);
 
-        JButton btnReject = new JButton("Reject");
-        btnReject.setBackground(UITheme.TEXT_GREY);
-        btnReject.setForeground(Color.WHITE);
-        btnReject.setFont(UITheme.FONT_BUTTON);
-        btnReject.setEnabled(false);
-
-        JButton btnCancel = new JButton("Cancel Booking");
-        btnCancel.setBackground(UITheme.STATUS_RED);
-        btnCancel.setForeground(Color.WHITE);
-        btnCancel.setFont(UITheme.FONT_BUTTON);
+        JButton btnCancel = UIUtils.createButton("Cancel Booking", UITheme.ERROR);
         btnCancel.setEnabled(false);
-
-        pnlActions.add(btnApprove);
-        pnlActions.add(btnReject);
+        btnCancel.addActionListener(e -> cancelSelectedBooking());
         pnlActions.add(btnCancel);
         panel.add(pnlActions, BorderLayout.SOUTH);
 
-        tblAllBookings.getSelectionModel().addListSelectionListener(e -> {
-            int selectedRow = tblAllBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String status = tblAllBookings.getValueAt(selectedRow, 5).toString();
-                boolean isPending = status.equalsIgnoreCase("PENDING");
-                boolean isActive = isPending || status.equalsIgnoreCase("APPROVED");
-                btnApprove.setEnabled(isPending);
-                btnReject.setEnabled(isPending);
-                btnCancel.setEnabled(isActive);
-            } else {
-                btnApprove.setEnabled(false);
-                btnReject.setEnabled(false);
-                btnCancel.setEnabled(false);
+        tblMyBookings.getSelectionModel().addListSelectionListener(e -> {
+            int row = tblMyBookings.getSelectedRow();
+            if (row >= 0) {
+                String status = tblMyBookings.getValueAt(row, 4).toString();
+                btnCancel.setEnabled(status.equals("PENDING") || status.equals("APPROVED"));
             }
         });
 
-        btnApprove.addActionListener(e -> {
-            int selectedRow = tblAllBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String bId = tblAllBookings.getValueAt(selectedRow, 0).toString();
-                try {
-                    bookingManager.approveBooking(bId, currentUser);
-                    refreshAllBookingsData();
-                    if (tblResources != null) refreshTable(tblResources);
-                } catch (UnauthorizedAccessException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        });
-
-        btnReject.addActionListener(e -> {
-            int selectedRow = tblAllBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String bId = tblAllBookings.getValueAt(selectedRow, 0).toString();
-                try {
-                    bookingManager.rejectBooking(bId, currentUser);
-                    refreshAllBookingsData();
-                    if (tblResources != null) refreshTable(tblResources);
-                } catch (UnauthorizedAccessException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        });
-
-        btnCancel.addActionListener(e -> {
-            int selectedRow = tblAllBookings.getSelectedRow();
-            if (selectedRow >= 0) {
-                String bId = tblAllBookings.getValueAt(selectedRow, 0).toString();
-                try {
-                    bookingManager.cancelBooking(bId, currentUser);
-                    refreshAllBookingsData();
-                    if (tblResources != null) refreshTable(tblResources);
-                } catch (UnauthorizedAccessException ex) {
-                    JOptionPane.showMessageDialog(this, ex.getMessage(), "Error", JOptionPane.ERROR_MESSAGE);
-                }
-            }
-        });
-
-        refreshAllBookingsData();
         return panel;
     }
 
-    private void refreshAllBookingsData() {
-        if (tblAllBookings == null) return;
+    private void loadMyBookingsData() {
+        DefaultTableModel model = (DefaultTableModel) tblMyBookings.getModel();
+        model.setRowCount(0);
+        DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+        for (Booking b : bookingStore.getAll()) {
+            if (b.getUserId().equals(currentUser.getUserId())) {
+                Resource r = resourceStore.findById(b.getResourceId());
+                model.addRow(new Object[]{
+                    b.getBookingId(),
+                    r != null ? r.getType() : b.getResourceId(),
+                    b.getStartTime().format(dtf),
+                    b.getEndTime().format(dtf),
+                    b.getApprovalStatus().name()
+                });
+            }
+        }
+    }
+
+    private void cancelSelectedBooking() {
+        int row = tblMyBookings.getSelectedRow();
+        if (row < 0) return;
+
+        String bookingId = tblMyBookings.getValueAt(row, 0).toString();
+        try {
+            bookingManager.cancelBooking(bookingId, currentUser);
+            ToastNotification.show(getLayeredPane(), "Booking cancelled", ToastNotification.Type.SUCCESS);
+            loadMyBookingsData();
+        } catch (UnauthorizedAccessException ex) {
+            ToastNotification.show(getLayeredPane(), ex.getMessage(), ToastNotification.Type.ERROR);
+        }
+    }
+
+    // =========================================================================
+    // MANAGE BOOKINGS PANEL (ADMIN)
+    // =========================================================================
+    private JPanel createManageBookingsPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
+
+        JLabel lblTitle = UIUtils.createSectionTitle("All Bookings");
+        panel.add(lblTitle, BorderLayout.NORTH);
+
+        String[] columns = {"ID", "Resource", "User", "Start", "End", "Status"};
+        DefaultTableModel model = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) { return false; }
+        };
+        tblAllBookings = new ModernTable(model);
+        loadAllBookingsData();
+
+        JScrollPane scrollPane = new JScrollPane(tblAllBookings);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        panel.add(scrollPane, BorderLayout.CENTER);
+
+        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
+        pnlActions.setOpaque(false);
+
+        JButton btnApprove = UIUtils.createButton("Approve", UITheme.SUCCESS);
+        btnApprove.setEnabled(false);
+        btnApprove.addActionListener(e -> approveSelectedBooking());
+        pnlActions.add(btnApprove);
+
+        JButton btnReject = UIUtils.createButton("Reject", UITheme.ERROR);
+        btnReject.setEnabled(false);
+        btnReject.addActionListener(e -> rejectSelectedBooking());
+        pnlActions.add(btnReject);
+
+        panel.add(pnlActions, BorderLayout.SOUTH);
+
+        tblAllBookings.getSelectionModel().addListSelectionListener(e -> {
+            int row = tblAllBookings.getSelectedRow();
+            if (row >= 0) {
+                String status = tblAllBookings.getValueAt(row, 5).toString();
+                boolean isPending = status.equals("PENDING");
+                btnApprove.setEnabled(isPending);
+                btnReject.setEnabled(isPending);
+            }
+        });
+
+        return panel;
+    }
+
+    private void loadAllBookingsData() {
         DefaultTableModel model = (DefaultTableModel) tblAllBookings.getModel();
         model.setRowCount(0);
         DateTimeFormatter dtf = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-        List<Booking> all = bookingStore.getAll();
-        for (Booking b : all) {
-            String conflictText = "None";
-            if (b.getApprovalStatus() == Booking.ApprovalStatus.PENDING) {
-                for (Booking other : all) {
-                    if (other.getApprovalStatus() == Booking.ApprovalStatus.APPROVED 
-                            && other.getResourceId().equals(b.getResourceId()) 
-                            && b.overlapsWith(other)) {
-                        conflictText = "⚠️ CONFLICTS with Approved ID: " + other.getBookingId();
-                        break;
-                    }
-                }
-            }
-
+        for (Booking b : bookingStore.getAll()) {
+            Resource r = resourceStore.findById(b.getResourceId());
             model.addRow(new Object[]{
-                    b.getBookingId(),
-                    b.getResourceId(),
-                    b.getUserId(),
-                    b.getStartTime().format(dtf),
-                    b.getEndTime().format(dtf),
-                    b.getApprovalStatus(),
-                    conflictText
+                b.getBookingId(),
+                r != null ? r.getType() : b.getResourceId(),
+                b.getUserId(),
+                b.getStartTime().format(dtf),
+                b.getEndTime().format(dtf),
+                b.getApprovalStatus().name()
             });
         }
     }
 
+    private void approveSelectedBooking() {
+        int row = tblAllBookings.getSelectedRow();
+        if (row < 0) return;
+
+        String bookingId = tblAllBookings.getValueAt(row, 0).toString();
+        try {
+            bookingManager.approveBooking(bookingId, currentUser);
+            ToastNotification.show(getLayeredPane(), "Booking approved", ToastNotification.Type.SUCCESS);
+            refreshAllData();
+        } catch (UnauthorizedAccessException ex) {
+            ToastNotification.show(getLayeredPane(), ex.getMessage(), ToastNotification.Type.ERROR);
+        }
+    }
+
+    private void rejectSelectedBooking() {
+        int row = tblAllBookings.getSelectedRow();
+        if (row < 0) return;
+
+        String bookingId = tblAllBookings.getValueAt(row, 0).toString();
+        try {
+            bookingManager.rejectBooking(bookingId, currentUser);
+            ToastNotification.show(getLayeredPane(), "Booking rejected", ToastNotification.Type.WARNING);
+            refreshAllData();
+        } catch (UnauthorizedAccessException ex) {
+            ToastNotification.show(getLayeredPane(), ex.getMessage(), ToastNotification.Type.ERROR);
+        }
+    }
+
     // =========================================================================
-    // 5. ADMIN - MANAGE RESOURCES PANEL
+    // MANAGE RESOURCES PANEL (ADMIN)
     // =========================================================================
     private JPanel createManageResourcesPanel() {
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        // Form left side, Table right side
-        JPanel pnlLeft = new JPanel(new GridBagLayout());
-        pnlLeft.setBackground(UITheme.CARD_WHITE);
-        pnlLeft.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER_GREY, 1),
-                new EmptyBorder(15, 15, 15, 15)
-        ));
-        pnlLeft.setPreferredSize(new Dimension(280, 500));
+        // Left side - Add form
+        JPanel pnlForm = new JPanel();
+        pnlForm.setLayout(new BoxLayout(pnlForm, BoxLayout.Y_AXIS));
+        pnlForm.setBackground(UITheme.BG_CARD);
+        pnlForm.setBorder(new EmptyBorder(20, 20, 20, 20));
+        pnlForm.setPreferredSize(new Dimension(280, 400));
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(5, 5, 5, 5);
-        gbc.gridx = 0; gbc.gridy = 0;
+        JLabel lblTitle = UIUtils.createSectionTitle("Add Resource");
+        lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlForm.add(lblTitle);
+        pnlForm.add(Box.createVerticalStrut(16));
 
-        JLabel lblAdd = new JLabel("Add New Resource");
-        lblAdd.setFont(UITheme.FONT_SECTION);
-        pnlLeft.add(lblAdd, gbc);
+        JTextField txtId = UIUtils.createTextField("R105");
+        txtId.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Resource ID:", txtId);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Resource ID:"), gbc);
-        gbc.gridy++;
-        JTextField txtId = new JTextField();
-        pnlLeft.add(txtId, gbc);
+        JComboBox<String> cbType = UIUtils.createComboBox(
+                new String[]{"Study Room", "Lab Equipment", "Event Space"});
+        cbType.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Type:", cbType);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Type:"), gbc);
-        gbc.gridy++;
-        JComboBox<String> cbType = new JComboBox<>(new String[]{"Study Room", "Lecture Hall", "Computer Lab", "Projector Kit"});
-        pnlLeft.add(cbType, gbc);
+        JTextField txtLoc = UIUtils.createTextField("Location");
+        txtLoc.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Location:", txtLoc);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Location:"), gbc);
-        gbc.gridy++;
-        JTextField txtLoc = new JTextField();
-        pnlLeft.add(txtLoc, gbc);
-
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Capacity:"), gbc);
-        gbc.gridy++;
         JSpinner spinCap = new JSpinner(new SpinnerNumberModel(10, 1, 500, 1));
-        pnlLeft.add(spinCap, gbc);
+        spinCap.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Capacity:", spinCap);
 
-        gbc.gridy++;
-        JButton btnAdd = new JButton("Create Resource");
-        btnAdd.setBackground(UITheme.ACCENT_BLUE);
-        btnAdd.setForeground(Color.WHITE);
-        btnAdd.setFont(UITheme.FONT_BUTTON);
-        pnlLeft.add(btnAdd, gbc);
+        pnlForm.add(Box.createVerticalStrut(16));
+        JButton btnAdd = UIUtils.createButton("Add Resource", UITheme.PRIMARY);
+        btnAdd.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnAdd.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.BUTTON_HEIGHT));
+        btnAdd.addActionListener(e -> addResource(txtId, cbType, txtLoc, spinCap));
+        pnlForm.add(btnAdd);
 
-        panel.add(pnlLeft, BorderLayout.WEST);
+        panel.add(pnlForm, BorderLayout.WEST);
 
-        // Table Panel
-        JPanel pnlRight = new JPanel(new BorderLayout(10, 10));
-        pnlRight.setBackground(UITheme.BACKGROUND);
-
-        String[] columns = {"Resource ID", "Type", "Location", "Capacity", "Status"};
+        // Right side - Table
+        String[] columns = {"ID", "Type", "Location", "Capacity", "Status"};
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
         };
-        tblAllResources = new JTable(model);
-        tblAllResources.setFont(UITheme.FONT_BODY);
-        tblAllResources.setRowHeight(25);
+        tblAllResources = new ModernTable(model);
+        loadAllResourcesData();
+
         JScrollPane scrollPane = new JScrollPane(tblAllResources);
-        pnlRight.add(scrollPane, BorderLayout.CENTER);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        panel.add(scrollPane, BorderLayout.CENTER);
 
-        JButton btnToggle = new JButton("Toggle Availability (Offline/Online)");
-        btnToggle.setFont(UITheme.FONT_BUTTON);
-        btnToggle.setBackground(UITheme.ACCENT_BLUE);
-        btnToggle.setForeground(Color.WHITE);
+        // Actions
+        JPanel pnlActions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        pnlActions.setOpaque(false);
+
+        JButton btnToggle = UIUtils.createButton("Toggle Status", UITheme.SECONDARY);
         btnToggle.setEnabled(false);
-        pnlRight.add(btnToggle, BorderLayout.SOUTH);
+        btnToggle.addActionListener(e -> toggleResourceStatus());
+        pnlActions.add(btnToggle);
+        panel.add(pnlActions, BorderLayout.SOUTH);
 
-        panel.add(pnlRight, BorderLayout.CENTER);
-
-        // Toggle action
         tblAllResources.getSelectionModel().addListSelectionListener(e -> {
             btnToggle.setEnabled(tblAllResources.getSelectedRow() >= 0);
         });
 
-        btnToggle.addActionListener(e -> {
-            int selectedRow = tblAllResources.getSelectedRow();
-            if (selectedRow >= 0) {
-                String rId = tblAllResources.getValueAt(selectedRow, 0).toString();
-                Resource resource = resourceStore.findById(rId);
-                if (resource != null) {
-                    if (resource.getStatus() == Resource.Status.INACTIVE) {
-                        resource.setStatus(Resource.Status.AVAILABLE);
-                        AppContext.getInstance().getFileManager().appendLog("RESOURCE_ONLINE | Admin " + currentUser.getUserId() + " put resource " + rId + " online.");
-                    } else {
-                        resource.setStatus(Resource.Status.INACTIVE);
-                        AppContext.getInstance().getFileManager().appendLog("RESOURCE_OFFLINE | Admin " + currentUser.getUserId() + " took resource " + rId + " offline.");
-                    }
-                    AppContext.getInstance().getFileManager().saveResources(resourceStore.getAll());
-                    refreshAllResourcesData();
-                    if (tblResources != null) refreshTable(tblResources);
-                }
-            }
-        });
-
-        btnAdd.addActionListener(e -> {
-            String rId = txtId.getText().trim();
-            String type = cbType.getSelectedItem().toString();
-            String loc = txtLoc.getText().trim();
-            int cap = (Integer) spinCap.getValue();
-
-            if (rId.isEmpty() || loc.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please enter all fields.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            if (resourceStore.findById(rId) != null) {
-                JOptionPane.showMessageDialog(this, "Resource ID already exists.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            Resource res = new Resource(rId, type, loc, cap, Resource.Status.AVAILABLE);
-            resourceStore.add(res);
-            AppContext.getInstance().getFileManager().saveResources(resourceStore.getAll());
-            AppContext.getInstance().getFileManager().appendLog("RESOURCE_CREATED | Admin " + currentUser.getUserId() + " created resource " + rId);
-
-            txtId.setText("");
-            txtLoc.setText("");
-            refreshAllResourcesData();
-            if (tblResources != null) refreshTable(tblResources);
-        });
-
-        refreshAllResourcesData();
         return panel;
     }
 
-    private void refreshAllResourcesData() {
-        if (tblAllResources == null) return;
+    private void addFormField(JPanel panel, String label, JComponent field) {
+        JLabel lbl = new JLabel(label);
+        lbl.setFont(UITheme.FONT_LABEL);
+        lbl.setForeground(UITheme.TEXT_SECONDARY);
+        lbl.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(lbl);
+        panel.add(Box.createVerticalStrut(6));
+        field.setAlignmentX(Component.LEFT_ALIGNMENT);
+        panel.add(field);
+        panel.add(Box.createVerticalStrut(12));
+    }
+
+    private void loadAllResourcesData() {
         DefaultTableModel model = (DefaultTableModel) tblAllResources.getModel();
         model.setRowCount(0);
+
         for (Resource r : resourceStore.getAll()) {
             model.addRow(new Object[]{
-                    r.getResourceId(),
-                    r.getType(),
-                    r.getLocation(),
-                    r.getCapacity(),
-                    r.getStatus()
+                r.getResourceId(),
+                r.getType(),
+                r.getLocation(),
+                r.getCapacity(),
+                r.getStatus().name()
             });
         }
     }
 
+    private void addResource(JTextField txtId, JComboBox<String> cbType, JTextField txtLoc, JSpinner spinCap) {
+        String id = txtId.getText().trim();
+        String type = cbType.getSelectedItem().toString();
+        String loc = txtLoc.getText().trim();
+        int cap = (Integer) spinCap.getValue();
+
+        if (id.isEmpty() || loc.isEmpty()) {
+            ToastNotification.show(getLayeredPane(), "Fill all fields", ToastNotification.Type.WARNING);
+            return;
+        }
+
+        if (resourceStore.findById(id) != null) {
+            ToastNotification.show(getLayeredPane(), "ID already exists", ToastNotification.Type.ERROR);
+            return;
+        }
+
+        Resource r;
+        if (type.equals("Study Room")) {
+            r = new StudyRoom(id, loc, cap, Resource.Status.AVAILABLE);
+        } else if (type.equals("Lab Equipment")) {
+            r = new LabEquipment(id, loc, cap, Resource.Status.AVAILABLE);
+        } else {
+            r = new EventSpace(id, loc, cap, Resource.Status.AVAILABLE);
+        }
+        resourceStore.add(r);
+        AppContext.getInstance().getFileManager().saveResources(resourceStore.getAll());
+        
+        ToastNotification.show(getLayeredPane(), "Resource added", ToastNotification.Type.SUCCESS);
+        loadAllResourcesData();
+        txtId.setText("");
+        txtLoc.setText("");
+    }
+
+    private void toggleResourceStatus() {
+        int row = tblAllResources.getSelectedRow();
+        if (row < 0) return;
+
+        String rId = tblAllResources.getValueAt(row, 0).toString();
+        Resource r = resourceStore.findById(rId);
+        if (r == null) return;
+
+        r.setStatus(r.getStatus() == Resource.Status.INACTIVE ? 
+            Resource.Status.AVAILABLE : Resource.Status.INACTIVE);
+        
+        AppContext.getInstance().getFileManager().saveResources(resourceStore.getAll());
+        ToastNotification.show(getLayeredPane(), "Status updated", ToastNotification.Type.SUCCESS);
+        loadAllResourcesData();
+    }
+
     // =========================================================================
-    // 6. ADMIN - MANAGE USERS PANEL
+    // MANAGE USERS PANEL (ADMIN)
     // =========================================================================
     private JPanel createManageUsersPanel() {
-        JPanel panel = new JPanel(new BorderLayout(15, 15));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        // Form Panel
-        JPanel pnlLeft = new JPanel(new GridBagLayout());
-        pnlLeft.setBackground(UITheme.CARD_WHITE);
-        pnlLeft.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(UITheme.BORDER_GREY, 1),
-                new EmptyBorder(15, 15, 15, 15)
-        ));
-        pnlLeft.setPreferredSize(new Dimension(300, 500));
+        // Form
+        JPanel pnlForm = new JPanel();
+        pnlForm.setLayout(new BoxLayout(pnlForm, BoxLayout.Y_AXIS));
+        pnlForm.setBackground(UITheme.BG_CARD);
+        pnlForm.setBorder(new EmptyBorder(20, 20, 20, 20));
+        pnlForm.setPreferredSize(new Dimension(300, 400));
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(4, 4, 4, 4);
-        gbc.gridx = 0; gbc.gridy = 0;
+        JLabel lblTitle = UIUtils.createSectionTitle("Add User");
+        lblTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
+        pnlForm.add(lblTitle);
+        pnlForm.add(Box.createVerticalStrut(16));
 
-        JLabel lblAdd = new JLabel("Add New User");
-        lblAdd.setFont(UITheme.FONT_SECTION);
-        pnlLeft.add(lblAdd, gbc);
+        JTextField txtUserId = UIUtils.createTextField("U004");
+        txtUserId.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "User ID:", txtUserId);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("User ID (e.g. U004):"), gbc);
-        gbc.gridy++;
-        JTextField txtUserId = new JTextField();
-        pnlLeft.add(txtUserId, gbc);
+        JTextField txtUsername = UIUtils.createTextField("username");
+        txtUsername.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Username:", txtUsername);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Username:"), gbc);
-        gbc.gridy++;
-        JTextField txtUser = new JTextField();
-        pnlLeft.add(txtUser, gbc);
+        JTextField txtName = UIUtils.createTextField("Full Name");
+        txtName.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Full Name:", txtName);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Full Name:"), gbc);
-        gbc.gridy++;
-        JTextField txtName = new JTextField();
-        pnlLeft.add(txtName, gbc);
+        JPasswordField txtPass = UIUtils.createPasswordField("Password");
+        txtPass.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Password:", txtPass);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Password:"), gbc);
-        gbc.gridy++;
-        JPasswordField txtPass = new JPasswordField();
-        pnlLeft.add(txtPass, gbc);
+        JComboBox<String> cbRole = UIUtils.createComboBox(new String[]{"Student", "Staff", "Admin"});
+        cbRole.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Role:", cbRole);
 
-        gbc.gridy++;
-        pnlLeft.add(new JLabel("Role:"), gbc);
-        gbc.gridy++;
-        JComboBox<String> cbRole = new JComboBox<>(new String[]{"Student", "Staff", "Admin"});
-        pnlLeft.add(cbRole, gbc);
+        JTextField txtExtra = UIUtils.createTextField("Student No / Dept / Level");
+        txtExtra.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.INPUT_HEIGHT));
+        addFormField(pnlForm, "Detail:", txtExtra);
 
-        gbc.gridy++;
-        JLabel lblExtra = new JLabel("Student Number / Dept / Level:");
-        pnlLeft.add(lblExtra, gbc);
-        gbc.gridy++;
-        JTextField txtExtra = new JTextField();
-        pnlLeft.add(txtExtra, gbc);
+        pnlForm.add(Box.createVerticalStrut(16));
+        JButton btnAdd = UIUtils.createButton("Create User", UITheme.PRIMARY);
+        btnAdd.setAlignmentX(Component.LEFT_ALIGNMENT);
+        btnAdd.setMaximumSize(new Dimension(Integer.MAX_VALUE, UITheme.BUTTON_HEIGHT));
+        btnAdd.addActionListener(e -> addUser(txtUserId, txtUsername, txtName, txtPass, cbRole, txtExtra));
+        pnlForm.add(btnAdd);
 
-        gbc.gridy++;
-        JButton btnAddUser = new JButton("Create User Account");
-        btnAddUser.setBackground(UITheme.ACCENT_BLUE);
-        btnAddUser.setForeground(Color.WHITE);
-        btnAddUser.setFont(UITheme.FONT_BUTTON);
-        pnlLeft.add(btnAddUser, gbc);
+        panel.add(pnlForm, BorderLayout.WEST);
 
-        panel.add(pnlLeft, BorderLayout.WEST);
-
-        // Table panel
-        JPanel pnlRight = new JPanel(new BorderLayout(10, 10));
-        pnlRight.setBackground(UITheme.BACKGROUND);
-
-        String[] columns = {"User ID", "Username", "Full Name", "Role", "Detail Info"};
+        // Table
+        String[] columns = {"ID", "Username", "Name", "Role", "Detail"};
         DefaultTableModel model = new DefaultTableModel(columns, 0) {
             @Override
             public boolean isCellEditable(int row, int column) { return false; }
         };
-        tblAllUsers = new JTable(model);
-        tblAllUsers.setFont(UITheme.FONT_BODY);
-        tblAllUsers.setRowHeight(25);
+        tblAllUsers = new ModernTable(model);
+        loadAllUsersData();
+
         JScrollPane scrollPane = new JScrollPane(tblAllUsers);
-        pnlRight.add(scrollPane, BorderLayout.CENTER);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        panel.add(scrollPane, BorderLayout.CENTER);
 
-        panel.add(pnlRight, BorderLayout.CENTER);
-
-        btnAddUser.addActionListener(e -> {
-            String uId = txtUserId.getText().trim();
-            String username = txtUser.getText().trim();
-            String name = txtName.getText().trim();
-            String password = new String(txtPass.getPassword());
-            String role = cbRole.getSelectedItem().toString();
-            String extra = txtExtra.getText().trim();
-
-            if (uId.isEmpty() || username.isEmpty() || name.isEmpty() || password.isEmpty() || extra.isEmpty()) {
-                JOptionPane.showMessageDialog(this, "Please enter all fields.", "Error", JOptionPane.ERROR_MESSAGE);
-                return;
-            }
-
-            // Save to registry
-            FileManager fm = AppContext.getInstance().getFileManager();
-            List<User> list = fm.loadUsers();
-            
-            // Check existence
-            for (User u : list) {
-                if (u.getUserId().equalsIgnoreCase(uId) || u.getUsername().equalsIgnoreCase(username)) {
-                    JOptionPane.showMessageDialog(this, "User ID or Username already exists.", "Error", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-            }
-
-            User u;
-            if (role.equalsIgnoreCase("Student")) {
-                u = new Student(uId, username, User.hash(password), name, extra);
-            } else if (role.equalsIgnoreCase("Staff")) {
-                u = new Staff(uId, username, User.hash(password), name, extra);
-            } else {
-                u = new Admin(uId, username, User.hash(password), name, extra);
-            }
-
-            list.add(u);
-            fm.saveUsers(list);
-            
-            // Log user creation
-            fm.appendLog("USER_CREATED | Admin " + currentUser.getUserId() + " created user " + uId + " (" + role + ").");
-
-            txtUserId.setText("");
-            txtUser.setText("");
-            txtName.setText("");
-            txtPass.setText("");
-            txtExtra.setText("");
-
-            refreshAllUsersData();
-        });
-
-        refreshAllUsersData();
         return panel;
     }
 
-    private void refreshAllUsersData() {
-        if (tblAllUsers == null) return;
+    private void addUser(JTextField txtUserId, JTextField txtUsername, JTextField txtName, 
+                        JPasswordField txtPass, JComboBox<String> cbRole, JTextField txtExtra) {
+        String uId = txtUserId.getText().trim();
+        String username = txtUsername.getText().trim();
+        String name = txtName.getText().trim();
+        String password = new String(txtPass.getPassword());
+        String role = cbRole.getSelectedItem().toString();
+        String extra = txtExtra.getText().trim();
+
+        if (uId.isEmpty() || username.isEmpty() || name.isEmpty() || password.isEmpty() || extra.isEmpty()) {
+            ToastNotification.show(getLayeredPane(), "Fill all fields", ToastNotification.Type.WARNING);
+            return;
+        }
+
+        FileManager fm = AppContext.getInstance().getFileManager();
+        List<User> users = fm.loadUsers();
+
+        for (User u : users) {
+            if (u.getUserId().equalsIgnoreCase(uId) || u.getUsername().equalsIgnoreCase(username)) {
+                ToastNotification.show(getLayeredPane(), "User already exists", ToastNotification.Type.ERROR);
+                return;
+            }
+        }
+
+        User u;
+        if (role.equals("Student")) {
+            u = new Student(uId, username, User.hash(password), name, extra);
+        } else if (role.equals("Staff")) {
+            u = new Staff(uId, username, User.hash(password), name, extra);
+        } else {
+            u = new Admin(uId, username, User.hash(password), name, extra);
+        }
+
+        users.add(u);
+        fm.saveUsers(users);
+        
+        ToastNotification.show(getLayeredPane(), "User created", ToastNotification.Type.SUCCESS);
+        loadAllUsersData();
+        
+        txtUserId.setText("");
+        txtUsername.setText("");
+        txtName.setText("");
+        txtPass.setText("");
+        txtExtra.setText("");
+    }
+
+    private void loadAllUsersData() {
         DefaultTableModel model = (DefaultTableModel) tblAllUsers.getModel();
         model.setRowCount(0);
-        
+
         List<User> users = AppContext.getInstance().getFileManager().loadUsers();
         for (User u : users) {
             String detail = "";
-            if (u instanceof Student s) detail = s.getStudentNumber();
-            else if (u instanceof Staff st) detail = st.getDepartment();
-            else if (u instanceof Admin a) detail = a.getAdminLevel();
+            if (u instanceof Student) {
+                detail = ((Student) u).getStudentNumber();
+            } else if (u instanceof Staff) {
+                detail = ((Staff) u).getDepartment();
+            } else if (u instanceof Admin) {
+                detail = ((Admin) u).getAdminLevel();
+            }
 
             model.addRow(new Object[]{
-                    u.getUserId(),
-                    u.getUsername(),
-                    u.getFullName(),
-                    u.getRoleLabel(),
-                    detail
+                u.getUserId(),
+                u.getUsername(),
+                u.getFullName(),
+                u.getRoleLabel(),
+                detail
             });
         }
     }
 
     // =========================================================================
-    // 7. ADMIN - SYSTEM LOGS PANEL
+    // SYSTEM LOGS PANEL (ADMIN)
     // =========================================================================
     private JPanel createSystemLogsPanel() {
-        JPanel panel = new JPanel(new BorderLayout(10, 10));
-        panel.setBackground(UITheme.BACKGROUND);
-        panel.setBorder(new EmptyBorder(15, 15, 15, 15));
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
 
-        JPanel pnlLogHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 5));
-        pnlLogHeader.setBackground(UITheme.CARD_WHITE);
-        pnlLogHeader.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_GREY, 1));
+        JPanel pnlHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        pnlHeader.setOpaque(false);
 
-        JLabel lblStart = new JLabel("Start Filter Date (YYYY-MM-DD):");
-        lblStart.setFont(UITheme.FONT_LABEL);
-        pnlLogHeader.add(lblStart);
-        JTextField txtFilterStart = new JTextField(10);
-        pnlLogHeader.add(txtFilterStart);
+        JLabel lblTitle = UIUtils.createSectionTitle("System Logs");
+        pnlHeader.add(lblTitle);
 
-        JButton btnFilter = new JButton("Filter Logs");
-        btnFilter.setFont(UITheme.FONT_BUTTON);
-        btnFilter.setBackground(UITheme.ACCENT_BLUE);
-        btnFilter.setForeground(Color.WHITE);
-        pnlLogHeader.add(btnFilter);
+        JTextField txtFilter = UIUtils.createTextField("YYYY-MM-DD");
+        txtFilter.setPreferredSize(new Dimension(120, UITheme.INPUT_HEIGHT));
+        pnlHeader.add(txtFilter);
 
-        JButton btnRefresh = new JButton("Reset / Refresh");
-        btnRefresh.setFont(UITheme.FONT_BUTTON);
-        btnRefresh.setBackground(UITheme.BORDER_GREY);
-        pnlLogHeader.add(btnRefresh);
+        JButton btnFilter = UIUtils.createButton("Filter", UITheme.PRIMARY);
+        pnlHeader.add(btnFilter);
 
-        panel.add(pnlLogHeader, BorderLayout.NORTH);
+        JButton btnRefresh = UIUtils.createOutlineButton("Refresh");
+        pnlHeader.add(btnRefresh);
+
+        panel.add(pnlHeader, BorderLayout.NORTH);
 
         txtAreaLogs = new JTextArea();
-        txtAreaLogs.setFont(new Font("Courier New", Font.PLAIN, 12));
+        txtAreaLogs.setFont(UITheme.FONT_CODE);
+        txtAreaLogs.setForeground(UITheme.TEXT_SECONDARY);
+        txtAreaLogs.setBackground(UITheme.BG_CARD);
         txtAreaLogs.setEditable(false);
-        JScrollPane scroll = new JScrollPane(txtAreaLogs);
-        panel.add(scroll, BorderLayout.CENTER);
+        txtAreaLogs.setBorder(new EmptyBorder(12, 16, 12, 16));
+
+        JScrollPane scrollPane = new JScrollPane(txtAreaLogs);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        panel.add(scrollPane, BorderLayout.CENTER);
 
         Runnable loadLogs = () -> {
             try {
-                String logPath = "data/activity.log";
+                String logPath = "data/system_logs.txt";
                 if (Files.exists(Paths.get(logPath))) {
-                    List<String> lines = Files.readAllLines(Paths.get(logPath));
-                    
-                    String startFilter = txtFilterStart.getText().trim();
+                    String filter = txtFilter.getText().trim();
                     StringBuilder sb = new StringBuilder();
-
-                    for (String line : lines) {
-                        if (!startFilter.isEmpty()) {
-                            // Only match logs starting with filter string
-                            if (!line.startsWith(startFilter)) {
-                                continue;
-                            }
+                    
+                    for (String line : Files.readAllLines(Paths.get(logPath))) {
+                        if (filter.isEmpty() || line.startsWith(filter)) {
+                            sb.append(line).append("\n");
                         }
-                        sb.append(line).append("\n");
                     }
                     txtAreaLogs.setText(sb.toString());
-                } else {
-                    txtAreaLogs.setText("No log file found at data/activity.log.");
                 }
             } catch (IOException ex) {
-                txtAreaLogs.setText("Failed to read log file: " + ex.getMessage());
+                txtAreaLogs.setText("Error loading logs: " + ex.getMessage());
             }
         };
 
         btnFilter.addActionListener(e -> loadLogs.run());
         btnRefresh.addActionListener(e -> {
-            txtFilterStart.setText("");
+            txtFilter.setText("");
             loadLogs.run();
         });
 
@@ -1079,22 +1180,54 @@ public class MainFrame extends JFrame {
         return panel;
     }
 
-    private void refreshTable(JTable table) {
-        if (table == tblResources) {
-            // Re-trigger listing query
-            tblResources.getParent().revalidate();
-            // Trigger load data from the listing method by reloading from store
-            DefaultTableModel model = (DefaultTableModel) table.getModel();
-            model.setRowCount(0);
-            for (Resource r : resourceStore.getAll()) {
-                model.addRow(new Object[]{
-                        r.getResourceId(),
-                        r.getType(),
-                        r.getLocation(),
-                        r.getCapacity(),
-                        r.getStatus()
-                });
-            }
-        }
+    // =========================================================================
+    // REPORTS PANEL (ADMIN)
+    // =========================================================================
+    private JPanel createReportsPanel() {
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(UITheme.BG_PRIMARY);
+        panel.setBorder(new EmptyBorder(24, 24, 24, 24));
+
+        JPanel pnlHeader = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        pnlHeader.setOpaque(false);
+
+        JLabel lblTitle = UIUtils.createSectionTitle("System Reports");
+        pnlHeader.add(lblTitle);
+
+        JButton btnGenerate = UIUtils.createButton("Generate Report", UITheme.PRIMARY);
+        pnlHeader.add(btnGenerate);
+
+        panel.add(pnlHeader, BorderLayout.NORTH);
+
+        JTextArea txtReport = new JTextArea();
+        txtReport.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+        txtReport.setForeground(UITheme.TEXT_PRIMARY);
+        txtReport.setBackground(UITheme.BG_CARD);
+        txtReport.setEditable(false);
+        txtReport.setBorder(new EmptyBorder(16, 16, 16, 16));
+
+        JScrollPane scrollPane = new JScrollPane(txtReport);
+        scrollPane.setBorder(null);
+        scrollPane.setOpaque(false);
+        panel.add(scrollPane, BorderLayout.CENTER);
+
+        btnGenerate.addActionListener(e -> {
+            com.campus.booking.manager.ReportGenerator rg = new com.campus.booking.manager.ReportGenerator(bookingStore, resourceStore);
+            txtReport.setText(rg.generateFullReport());
+            txtReport.setCaretPosition(0);
+        });
+
+        return panel;
+    }
+
+    // =========================================================================
+    // HELPER METHODS
+    // =========================================================================
+    private void refreshAllData() {
+        loadResourcesData();
+        if (tblMyBookings != null) loadMyBookingsData();
+        if (tblAllBookings != null) loadAllBookingsData();
+        if (tblAllResources != null) loadAllResourcesData();
+        if (tblAllUsers != null) loadAllUsersData();
     }
 }

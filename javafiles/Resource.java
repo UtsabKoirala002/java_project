@@ -1,12 +1,14 @@
 package com.campus.booking.model;
 
+import java.io.Serializable;
 import java.time.LocalDateTime;
 
 /**
  * A bookable campus resource (room, lab, equipment, study space, ...).
  * Owned by Dev2 — Business Logic & Resource Management.
  */
-public class Resource {
+public abstract class Resource implements Serializable {
+    private static final long serialVersionUID = 1L;
 
     /** AVAILABLE = no active bookings, PARTIALLY_BOOKED = has active bookings, INACTIVE = withdrawn by an admin. */
     public enum Status { AVAILABLE, PARTIALLY_BOOKED, INACTIVE }
@@ -62,4 +64,9 @@ public class Resource {
     public boolean isAvailable(LocalDateTime start, LocalDateTime end) {
         return isAvailable();
     }
+
+    /**
+     * Get the maximum allowed booking duration in hours for this specific resource type.
+     */
+    public abstract int getMaxDurationHours();
 }

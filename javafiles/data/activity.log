@@ -1,0 +1,16 @@
+2026-07-27T10:30:10.645306,LOGIN_FAILED | Failed login attempt for username: admin
+2026-07-27T10:30:18.120277,LOGIN_FAILED | Failed login attempt for username: admin
+2026-07-27T10:35:22.78676,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T10:56:50.82979,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:00:14.156743,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:11:40.00367,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:11:47.567949,USER_LOGIN | User U003 logged in successfully.
+2026-07-27T11:21:51.210632,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:25:44.809367,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:38:53.864885,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:40:12.288862,USER_LOGOUT | User U001 logged out.
+2026-07-27T11:40:32.989904,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:46:46.194067,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:55:36.131872,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T11:59:53.431617,USER_LOGIN | User U001 logged in successfully.
+2026-07-27T13:33:07.235016,USER_LOGIN | User U001 logged in successfully.

@@ -9,13 +9,13 @@ import com.campus.booking.persistence.FileManager;
  * Manages authentication sessions, user login/logout, and RBAC permission checks.
  * Owned by Dev1 — Core Data & Security Module.
  */
-public class UserManager {
+public class AuthenticationManager {
 
     private final ResourceManager<User> userStore;
     private final FileManager fileManager;
     private User currentUser;
 
-    public UserManager(ResourceManager<User> userStore, FileManager fileManager) {
+    public AuthenticationManager(ResourceManager<User> userStore, FileManager fileManager) {
         this.userStore = userStore;
         this.fileManager = fileManager;
     }
