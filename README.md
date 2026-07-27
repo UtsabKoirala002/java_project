@@ -25,6 +25,15 @@ A modern, professional campus resource booking application built with Java Swing
 - **Toast Notifications** - Non-intrusive feedback messages
 - **Responsive Design** - Works on different screen sizes
 
+### New in v2.0 (Latest Update)
+- **User Signup** - Self-registration functionality for new users
+- **Report Generator** - Generate system activity reports
+- **Enhanced Authentication** - Separate `AuthenticationManager` for improved security
+- **Resource Type Expansion** - Added `EventSpace` and `LabEquipment` types
+- **UI Enhancements** - Modernized `DashboardCard`, `ToastNotification`, and `ModernTabbedPane` components
+- **CSV Export** - Support for exporting data to CSV format
+- **System Logs** - Centralized activity logging system
+
 ## Installation & Setup
 
 ### Prerequisites
@@ -50,8 +59,11 @@ java com.campus.booking.Main
 The application uses flat files for persistence:
 - `data/users.dat` - User accounts
 - `data/resources.dat` - Available resources
-- `data/bookings.dat` - Booking records
+- `data/bookings.dat` - Booking records (NEW)
 - `data/activity.log` - System activity logs
+- `data/users.csv` - User data export (NEW)
+- `data/resources.csv` - Resource data export (NEW)
+- `data/system_logs.txt` - System activity log (NEW)
 
 ## Default Credentials
 
@@ -65,6 +77,8 @@ The application uses flat files for persistence:
 - **Study Room** - Small rooms for group study
 - **Lecture Hall** - Large halls for lectures
 - **Computer Lab** - Rooms with computers
+- **Event Space** - Flexible event venues (NEW)
+- **Lab Equipment** - Portable equipment kits (NEW)
 - **Projector Kit** - Portable equipment
 
 ## Booking Rules
@@ -78,23 +92,79 @@ javafiles/
 ├── com/campus/booking/
 │   ├── gui/                    # GUI components
 │   │   ├── components/         # Reusable UI components
+│   │   │   ├── DashboardCard.java
+│   │   │   ├── ModernTabbedPane.java
+│   │   │   ├── ModernTable.java
+│   │   │   ├── StatusBadgeRenderer.java
+│   │   │   └── ToastNotification.java
 │   │   ├── LoginFrame.java     # Login screen
+│   │   ├── SignupFrame.java    # User registration (NEW)
 │   │   └── MainFrame.java      # Main application window
 │   ├── manager/                # Business logic managers
+│   │   ├── AuthenticationManager.java (renamed from UserManager)
+│   │   ├── BookingManager.java
+│   │   ├── ReportGenerator.java (NEW)
+│   │   └── ResourceManager.java
 │   ├── model/                  # Domain models
+│   │   ├── EventSpace.java (NEW)
+│   │   ├── LabEquipment.java (NEW)
+│   │   ├── StudyRoom.java (NEW)
+│   │   ├── Admin.java
+│   │   ├── Staff.java
+│   │   ├── Student.java
+│   │   ├── Booking.java
+│   │   ├── Resource.java
+│   │   ├── User.java
+│   │   └── Permissions.java
 │   ├── persistence/            # File-based persistence
+│   │   └── FileManager.java
 │   ├── util/                   # Utilities (Bikram Sambat date)
 │   ├── exception/              # Custom exceptions
+│   │   ├── InvalidBookingDurationException.java
+│   │   ├── ResourceUnavailableException.java
+│   │   └── UnauthorizedAccessException.java
 │   ├── AppContext.java         # Application singleton
 │   └── Main.java               # Entry point
 ├── data/                       # Data storage directory
-└── *.java                      # Main application files
+│   ├── users.dat
+│   ├── resources.dat
+│   ├── bookings.dat
+│   ├── activity.log
+│   ├── users.csv
+│   ├── resources.csv
+│   └── system_logs.txt
+└── *.jar                       # External libraries (e.g., commons-lang3, opencsv)
 ```
 
 ## Technologies
 - Java 11
 - Swing (AWT)
 - Local file storage (no database required)
+- Apache Commons Lang 3.12.0 (NEW)
+- OpenCSV 5.7.2 (NEW)
+
+## Changelog
+
+### v2.0 (2026-07-27) - UI & System Upgrade
+- Removed `CaptureScreenshots.java` utility
+- Renamed `UserManager.java` to `AuthenticationManager.java`
+- Added `SignupFrame.java` for user registration
+- Added `ReportGenerator.java` for system reports
+- Added `EventSpace.java`, `LabEquipment.java`, `StudyRoom.java` resource types
+- Added CSV data export functionality
+- Added `system_logs.txt` for centralized logging
+- Added `commons-lang3-3.12.0.jar` and `opencsv-5.7.2.jar` dependencies
+
+### v1.1 (2026-07-25) - Improved UI & Efficiency
+- Added `UIUtils.java` with enhanced UI utilities
+- Added `ModernTabbedPane.java`, `ModernTable.java`, `StatusBadgeRenderer.java`, `ToastNotification.java`
+- Enhanced `DashboardCard.java` component
+- Major UI overhaul with improved theming
+
+### v1.0 (Initial) - Initial Release
+- Basic booking system functionality
+- Role-based access control
+- Bikram Sambat calendar integration
 
 ## License
 This project is for educational use.
